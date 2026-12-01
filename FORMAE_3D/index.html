@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Formaê 3D · Gestão</title>
+<style>
+:root{--bg:#f6f5f2;--sf:#fff;--tx:#1d1d1b;--mu:#6b6b66;--bd:#e3e1db;--ac:#e8590c;--ok:#2b8a3e;--er:#c92a2a;--wn:#e67700;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151514;--sf:#1f1f1d;--tx:#f1efe9;--mu:#9b9a93;--bd:#33332f;--ac:#ff8a3d;--ok:#51cf66;--er:#ff6b6b;--wn:#fcc419;color-scheme:dark}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:70px}
+header{padding:14px 16px 6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header img{height:34px;max-width:140px;object-fit:contain;border-radius:4px}
+.hdr-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:20px;margin:0;display:flex;align-items:center;gap:8px}h1 b{color:var(--ac)}h2{font-size:16px;margin:0 0 10px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+nav button,.chip{white-space:nowrap;border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:20px;padding:7px 14px;font:inherit;cursor:pointer}
+nav button.on,.chip.on{background:var(--ac);border-color:var(--ac);color:#fff}
+main{padding:8px 16px;max-width:900px;margin:auto}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:12px}.kpi small{color:var(--mu)}.kpi div{font-size:20px;font-weight:700}
+label{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.btn{border:0;background:var(--ac);color:#fff;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.s{background:var(--bd);color:var(--tx)}.btn.w{background:#25d366;color:#073}.btn.d{background:transparent;color:var(--er);border:1px solid var(--er)}
+.btn.m{padding:5px 9px;font-size:13px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.item{border-top:1px solid var(--bd);padding:10px 0}.item:first-child{border-top:0}
+.mu{color:var(--mu);font-size:13px}.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--bd)}
+.tag.ok{background:var(--ok);color:#fff}.tag.er{background:var(--er);color:#fff}.tag.wn{background:var(--wn);color:#111}
+.bar{height:6px;background:var(--bd);border-radius:3px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--ok)}
+.tot{font-size:22px;font-weight:700;color:var(--ac)}
+.sum{background:var(--bg);border-radius:8px;padding:10px;margin:10px 0}.sum div{display:flex;justify-content:space-between}
+.auth-box{max-width:400px;margin:40px auto}
+</style></head><body>
+<header>
+  <h1 id="lg">Formaê <b>3D</b></h1>
+  <div class="hdr-right">
+    <span class="mu" id="bd"></span>
+    <button class="btn s m" id="logoutBtn" style="display:none" onclick="sair()">Sair</button>
+  </div>
+</header>
+<nav id="nav" style="display:none"></nav>
+<main id="v"></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://uondvxvghiweiuruqmwt.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_U0rZLXCqWPKQ3V2U6CpoYA_hXcyWDr_";
+
+const TABS=[["dash","Painel"],["fil","Filamentos"],["orc","Orçamentos"],["cat","Catálogo"],["ven","Pedidos"],["cli","Clientes"],["fin","Despesas"],["cfg","Config"]];
+const COLS=["fil","cli","orc","ven","des","cat"],SP={fila:"Na fila",imp:"Imprimindo",ent:"Entregue"};
+const EMPTY_S=()=>({fil:[],cli:[],orc:[],ven:[],des:[],cat:[],cfg:{nome:"Formaê 3D",wa:"",kwh:0.9,w:200,maq:3,mg:100,logo:"",catUrl:""}});
+
+let S=EMPTY_S(), tab="dash", sb=null, USER=null, DB=false, editId=null, editCat=null, cfoto="", PR=[], fsp="all", crows=[{fil:"",peso:""}];
+
+const $=i=>document.getElementById(i), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const R=n=>(+n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hoje=()=>new Date().toISOString().slice(0,10), fd=d=>(d||"").split("-").reverse().join("/");
+const g=i=>$(i).value, F=f=>S.fil.find(x=>x.id===f), cpg=f=>f?f.preco/f.rolo:0;
+const horaCusto=()=>S.cfg.kwh*S.cfg.w/1000+S.cfg.maq;
+const its=o=>o.itens||[{fil:o.fil,peso:o.peso}];
+const prodsOf=o=>o.prods||[{nome:o.item,itens:its(o),horas:o.horas,qtd:o.qtd,extras:o.extras,mg:o.mg}];
+const pronto=o=>o.total>0&&prodsOf(o).every(p=>p.itens.some(i=>i.fil));
+const cc=c=>c.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)+horaCusto()*(c.horas||0)+(c.extras||0);
+const pc=c=>c.preco||Math.round(cc(c)*(1+S.cfg.mg/100)*100)/100;
+const fnome=f=>f?`${f.marca} ${f.tipo} ${f.cor}`.trim():"filamento removido";
+const phone=t=>{t=String(t||"").replace(/\D/g,"");return t.length<=11?"55"+t:t};
+const nm=()=>S.cfg.nome||"Formaê 3D";
+
+function toast(m){const t=document.createElement("div");t.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:#222;color:#fff;padding:12px 14px;border-radius:10px;z-index:100;max-width:500px;margin:auto";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),6000)}
+window.alert=m=>toast(m);
+
+function wa(tel,msg){const u="https://wa.me/"+(tel?phone(tel):"")+"?text="+encodeURIComponent(msg);let w=null;try{w=window.open(u,"_blank")}catch(e){}if(w)return;const d=document.createElement("div");d.style.cssText="position:fixed;inset:0;background:#000a;z-index:99;display:flex;align-items:center;justify-content:center;padding:16px";d.innerHTML=`<div class="card" style="max-width:420px;width:100%;margin:0"><h2>Enviar pelo WhatsApp</h2><p class="mu">O navegador bloqueou a abertura automática. Copie a mensagem ou toque no link.</p><textarea rows="7" readonly>${esc(msg)}</textarea><div class="row"><a class="btn w" style="text-decoration:none" href="${u}" target="_blank" rel="noopener">Abrir WhatsApp</a><button class="btn s" id="cpy">Copiar mensagem</button><button class="btn d" id="cls">Fechar</button></div></div>`;document.body.appendChild(d);d.querySelector("#cls").onclick=()=>d.remove();d.querySelector("#cpy").onclick=()=>{const t=d.querySelector("textarea");t.select();try{navigator.clipboard.writeText(msg)}catch(e){document.execCommand("copy")}toast("Mensagem copiada")}}
+
+const fail=()=>alert("Não foi possível salvar no Supabase. Verifique sua sessão e permissões.");
+
+async function syncSet(collection, id, data){
+  if(!sb||!USER)return;
+  const {error}=await sb.from("formae3d_docs").upsert({collection,id,data,updated_at:new Date().toISOString()},{onConflict:"collection,id"});
+  if(error){console.error(error);fail()}
+}
+async function syncDel(collection, id){
+  if(!sb||!USER)return;
+  const {error}=await sb.from("formae3d_docs").delete().eq("collection",collection).eq("id",id);
+  if(error){console.error(error);fail()}
+}
+
+const put=(k,o)=>{const i=S[k].findIndex(x=>x.id===o.id);i<0?S[k].push(o):S[k][i]=o;if(DB)syncSet(k,o.id,o)};
+const rm=(k,id)=>{S[k]=S[k].filter(x=>x.id!==id);if(DB)syncDel(k,id)};
+const putCfg=()=>{if(DB)syncSet("cfg","main",S.cfg)};
+
+function renderLogin(errMsg=""){
+  $("nav").style.display="none";
+  $("logoutBtn").style.display="none";
+  $("bd").textContent="Acesso restrito";
+  $("lg").innerHTML=`Formaê <b>3D</b>`;
+  $("v").innerHTML=`
+    <div class="card auth-box">
+      <h2>Entrar no sistema</h2>
+      <p class="mu">Use seu e-mail e senha cadastrados no Supabase para acessar a gestão.</p>
+      <form onsubmit="entrar(event)">
+        <div style="margin-bottom:10px">
+          <label>E-mail</label>
+          <input id="lemail" type="email" required autocomplete="email" placeholder="seu@email.com">
+        </div>
+        <div style="margin-bottom:12px">
+          <label>Senha</label>
+          <input id="lsenha" type="password" required autocomplete="current-password" placeholder="••••••••">
+        </div>
+        ${errMsg?`<p class="mu" style="color:var(--er);margin:0 0 10px">${esc(errMsg)}</p>`:""}
+        <button class="btn" style="width:100%" type="submit" id="lbtn">Entrar</button>
+      </form>
+    </div>`;
+}
+
+async function entrar(e){
+  e.preventDefault();
+  if(!sb)return alert("Configure URL e chave do Supabase no código.");
+  const btn=$("lbtn");
+  btn.disabled=true;
+  btn.textContent="Entrando...";
+  const {error}=await sb.auth.signInWithPassword({
+    email:g("lemail").trim(),
+    password:g("lsenha")
+  });
+  btn.disabled=false;
+  btn.textContent="Entrar";
+  if(error)renderLogin("E-mail ou senha inválidos.");
+}
+
+async function sair(){
+  if(!sb)return;
+  await sb.auth.signOut();
+  S=EMPTY_S();
+  USER=null;
+  DB=false;
+  renderLogin();
+}
+
+function head(){
+  const c=S.cfg;
+  $("lg").innerHTML=(c.logo?`<img src="${esc(c.logo)}" alt="">`:"")+esc(c.nome||"Formaê 3D");
+  $("bd").textContent=USER?`☁ ${USER.email}`:"Não autenticado";
+  $("logoutBtn").style.display=USER?"inline-block":"none";
+}
+
+function nav(){
+  $("nav").style.display=USER?"flex":"none";
+  $("nav").innerHTML=TABS.map(t=>`<button class="${t[0]===tab?"on":""}" onclick="go('${t[0]}')">${t[1]}</button>`).join("");
+}
+
+function go(t){
+  if(!USER)return renderLogin();
+  tab=t;
+  if(t==="orc"){PR=[np()];editId=null;CLI={c:"",t:""}}
+  if(t==="cat"){editCat=null;cfoto=""}
+  nav();V[t]();scrollTo(0,0);
+}
+
+const V={};
+V.dash=()=>{const m=hoje().slice(0,7),vm=S.ven.filter(v=>v.data.startsWith(m)),fat=vm.reduce((a,v)=>a+v.total,0),luc=vm.reduce((a,v)=>a+v.total-v.custo,0),dm=S.des.filter(d=>d.data.startsWith(m)).reduce((a,d)=>a+d.valor,0),rec=S.ven.filter(v=>!v.pago).reduce((a,v)=>a+v.total,0),pend=S.orc.filter(o=>o.st==="pendente").length,baixo=S.fil.filter(f=>f.rest<f.rolo*0.25),n=s=>S.ven.filter(v=>(v.sp||"fila")===s).length;
+$("v").innerHTML=`<div class="grid"><div class="kpi"><small>Faturamento do mês</small><div>${R(fat)}</div></div><div class="kpi"><small>Lucro bruto</small><div>${R(luc)}</div></div><div class="kpi"><small>Despesas do mês</small><div>${R(dm)}</div></div><div class="kpi"><small>Resultado líquido</small><div style="color:${luc-dm>=0?"var(--ok)":"var(--er)"}">${R(luc-dm)}</div></div><div class="kpi"><small>A receber</small><div>${R(rec)}</div></div><div class="kpi"><small>Orçamentos pendentes</small><div>${pend}</div></div><div class="kpi"><small>Pedidos na fila</small><div>${n("fila")}</div></div><div class="kpi"><small>Imprimindo agora</small><div>${n("imp")}</div></div></div>
+<div class="card" style="margin-top:12px"><h2>Estoque baixo (&lt;25%)</h2>${baixo.map(f=>`<div class="item">${esc(fnome(f))} <span class="tag er">${Math.round(f.rest)}g</span></div>`).join("")||'<span class="mu">Nenhum filamento em alerta.</span>'}</div>
+<div class="card"><h2>Backup</h2><div class="row"><button class="btn s" onclick="exp()">Exportar JSON</button><button class="btn s" onclick="$('imp').click()">Importar JSON</button><input type="file" id="imp" hidden accept=".json" onchange="imp(event)"></div></div>`};
+
+function exp(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="formae3d-backup-"+hoje()+".json";a.click()}
+function imp(e){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);COLS.forEach(k=>(d[k]||[]).forEach(o=>put(k,o)));if(d.cfg){S.cfg={...S.cfg,...d.cfg};putCfg()}head();go("dash")}catch(x){alert("Arquivo inválido")}};r.readAsText(e.target.files[0])}
+
+V.fil=()=>{const tot=S.fil.reduce((a,f)=>a+f.rest*cpg(f),0);
+$("v").innerHTML=`<div class="card"><h2>Novo filamento</h2><div class="grid"><div><label>Marca</label><input id="fm" placeholder="Ex: Bambu Lab / Volt3D"></div><div><label>Tipo</label><select id="ft"><option>PLA</option><option>PETG</option><option>ABS</option><option>TPU</option><option>ASA</option><option>Outro</option></select></div><div><label>Cor</label><input id="fc"></div><div><label>Preço do rolo (R$)</label><input id="fp" type="number" step="0.01"></div><div><label>Peso do rolo (g)</label><input id="fr" type="number" value="1000"></div><div><label>Qtd de rolos</label><input id="fq" type="number" value="1"></div></div><div class="row"><button class="btn" onclick="addFil()">Adicionar ao estoque</button></div></div>
+<div class="card"><h2>Estoque <span class="mu">· valor ${R(tot)}</span></h2>${S.fil.map(f=>`<div class="item"><b>${esc(f.marca)}</b> ${esc(f.tipo)} · ${esc(f.cor)}<div class="mu">${R(f.preco)} / ${f.rolo}g · ${R(cpg(f)*1000)} por kg</div><div><b>${Math.round(f.rest)}g</b> restantes</div><div class="bar"><i style="width:${Math.min(100,f.rest/f.rolo*100/Math.max(1,f.n||1))}%"></i></div><div class="row"><button class="btn s m" onclick="addRolo('${f.id}')">+ rolo</button><button class="btn s m" onclick="ajuste('${f.id}')">Ajustar g</button><button class="btn d m" onclick="del('fil','${f.id}')">Excluir</button></div></div>`).join("")||'<span class="mu">Cadastre seu primeiro filamento.</span>'}</div>`};
+function addFil(){const n=+g("fq")||1,r=+g("fr"),p=+g("fp");if(!g("fm")||!r||!p)return alert("Informe marca, preço e peso.");put("fil",{id:uid(),marca:g("fm"),tipo:g("ft"),cor:g("fc"),preco:p,rolo:r,n,rest:r*n});V.fil()}
+function addRolo(i){const f=F(i);f.rest+=f.rolo;f.n=(f.n||1)+1;put("fil",f);V.fil()}
+function ajuste(i){const f=F(i),v=prompt("Gramas restantes:",Math.round(f.rest));if(v!==null&&!isNaN(v)){f.rest=+v;put("fil",f);V.fil()}}
+function del(k,i){if(confirm("Excluir?")){rm(k,i);V[tab]()}}
+
+const fopt=sel=>`<option value="">Escolha o filamento…</option>`+S.fil.map(f=>`<option value="${f.id}"${f.id===sel?" selected":""}>${esc(fnome(f))} (${Math.round(f.rest)}g)</option>`).join("");
+function st(i,s){const o=S.orc.find(x=>x.id===i);o.st=s;put("orc",o);V.orc()}
+function sendOrc(i){const o=S.orc.find(x=>x.id===i);if(!pronto(o))return alert("Complete o orçamento (filamento e valor) antes de enviar.");wa(o.tel,msgOrc(o))}
+
+const crowsHtml=()=>crows.map((r,i)=>`<div class="row" style="margin:6px 0"><div style="flex:2;min-width:150px"><select onchange="crows[${i}].fil=this.value;cv()">${fopt(r.fil)}</select></div><div style="flex:1;min-width:100px"><input type="number" placeholder="g por peça" value="${r.peso}" oninput="crows[${i}].peso=+this.value;cv()"></div>${crows.length>1?`<button class="btn d m" onclick="crows.splice(${i},1);renderCrows();cv()">✕</button>`:""}</div>`).join("");
+function renderCrows(){$("crows").innerHTML=crowsHtml()}
+const cdat=()=>({itens:crows.filter(r=>r.fil&&r.peso>0).map(r=>({fil:r.fil,peso:+r.peso})),horas:+g("ch")||0,extras:+g("ce")||0});
+function cv(){if(!$("cs"))return;const k=cc(cdat()),s=k*(1+S.cfg.mg/100),p=+g("cp")||s;$("cs").innerHTML=`<div><span>Custo (material + energia + extras)</span><span>${R(k)}</span></div><div><span>Sugerido (margem ${S.cfg.mg}%)</span><span>${R(s)}</span></div><div class="tot"><span>Preço no catálogo</span><span>${R(p)}</span></div>`}
+
+V.cat=()=>{const c=editCat&&S.cat.find(x=>x.id===editCat)||{};
+const defaultUrl=location.origin+"/catalogo.html";
+$("v").innerHTML=`<div class="card"><h2>${editCat?"Editar item":"Novo item do catálogo"}</h2><div class="grid"><div><label>Nome</label><input id="cn" value="${esc(c.nome||"")}"></div><div><label>Preço de venda (R$) · vazio = sugerido</label><input id="cp" type="number" step="0.01" value="${c.preco||""}" oninput="cv()"></div></div><label style="margin-top:8px">Descrição</label><textarea id="cd" rows="2">${esc(c.desc||"")}</textarea><label style="margin-top:8px">Filamentos por peça</label><div id="crows"></div><button class="btn s m" onclick="crows.push({fil:'',peso:''});renderCrows()">+ outro filamento</button><div class="grid" style="margin-top:10px"><div><label>Horas de impressão</label><input id="ch" type="number" step="0.1" value="${c.horas||""}" oninput="cv()"></div><div><label>Extras (R$)</label><input id="ce" type="number" value="${c.extras||0}" oninput="cv()"></div><div><label>Foto (opcional)</label><input type="file" accept="image/*" onchange="cfotoUp(event)"><div id="cfp">${cfoto?`<img src="${esc(cfoto)}" style="height:40px;margin-top:4px" alt="">`:""}</div></div></div><div class="sum" id="cs"></div><div class="row"><button class="btn" onclick="saveCat()">${editCat?"Salvar alterações":"Adicionar ao catálogo"}</button>${editCat?`<button class="btn s" onclick="go('cat')">Cancelar</button>`:""}</div></div>
+<div class="card"><h2>Link público do catálogo</h2><label>URL do catálogo</label><input value="${esc(S.cfg.catUrl||defaultUrl)}" onchange="S.cfg.catUrl=this.value.trim();putCfg();V.cat()"><p class="mu">O arquivo <code>catalogo.html</code> busca automaticamente os itens cadastrados aqui no Supabase.</p><button class="btn w m" onclick="shareCat()">Compartilhar link no WhatsApp</button></div>
+<div class="card"><h2>Catálogo (${S.cat.length})</h2>${S.cat.map(c=>`<div class="item" style="display:flex;gap:10px">${c.foto?`<img src="${esc(c.foto)}" style="width:64px;height:64px;object-fit:cover;border-radius:8px" alt="">`:""}<div style="flex:1"><b>${esc(c.nome)}</b><div class="mu">${esc(c.desc||"")}</div><div class="mu">${c.itens.map(i=>esc(fnome(F(i.fil)))+" "+i.peso+"g").join(" + ")||"sem consumo definido"}${c.horas?" · "+c.horas+"h":""}</div><div>Custo ${R(cc(c))} · <b>Preço ${pc(c)>0?R(pc(c)):"sob consulta"}</b></div><div class="row"><button class="btn m" onclick="catParaOrc('${c.id}')">Usar em orçamento</button><button class="btn s m" onclick="editCatItem('${c.id}')">Editar</button><button class="btn d m" onclick="del('cat','${c.id}')">Excluir</button></div></div></div>`).join("")||'<span class="mu">Cadastre os produtos que você vende.</span>'}</div>`;renderCrows();cv()};
+
+function saveCat(){const d=cdat();if(!g("cn"))return alert("Dê um nome ao item.");const old=editCat&&S.cat.find(x=>x.id===editCat);put("cat",{...(old||{}),id:old?old.id:uid(),nome:g("cn"),desc:g("cd"),...d,preco:+g("cp")||0,foto:cfoto||(old&&old.foto)||""});crows=[{fil:"",peso:""}];editCat=null;cfoto="";V.cat()}
+function editCatItem(i){const c=S.cat.find(x=>x.id===i);editCat=i;crows=c.itens.length?c.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}];cfoto=c.foto||"";V.cat();scrollTo(0,0)}
+function cfotoUp(e){const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);cfoto=c.toDataURL("image/jpeg",0.8);$("cfp").innerHTML=`<img src="${cfoto}" style="height:40px;margin-top:4px" alt="">`};im.src=URL.createObjectURL(f)}
+function shareCat(){const u=S.cfg.catUrl||(location.origin+"/catalogo.html");wa("","Olá! Veja o catálogo da "+nm()+": "+u)}
+
+V.ven=()=>{const l=S.ven.filter(v=>fsp==="all"||(v.sp||"fila")===fsp),t=l.reduce((a,v)=>a+v.total,0);
+$("v").innerHTML=`<div class="row" style="margin:0 0 10px">${[["all","Todos"],["fila","Na fila"],["imp","Imprimindo"],["ent","Entregue"]].map(a=>`<button class="chip ${fsp===a[0]?"on":""}" onclick="fsp='${a[0]}';V.ven()">${a[1]}</button>`).join("")}</div><div class="card"><h2>Pedidos <span class="mu">· total ${R(t)}</span></h2>${l.slice().reverse().map(v=>{const s=v.sp||"fila";return `<div class="item"><b>${v.num?"#"+v.num+" · ":""}${esc(v.cli)}</b> <span class="tag ${s==="ent"?"ok":s==="imp"?"wn":""}">${SP[s]}</span> <span class="tag ${v.pago?"ok":"er"}">${v.pago?"Pago "+esc(v.pg):"Pendente"}</span><div class="mu">${fd(v.data)} · ${esc(v.item)}</div><div>${R(v.total)} <span class="mu">· lucro ${R(v.total-v.custo)}</span></div><div class="row">${s==="fila"?`<button class="btn m" onclick="setSp('${v.id}','imp')">▶ Iniciar impressão</button>`:""}${s==="imp"?`<button class="btn m" onclick="setSp('${v.id}','ent')">✔ Marcar entregue</button><button class="btn s m" onclick="setSp('${v.id}','fila')">Voltar à fila</button>`:""}<button class="btn w m" onclick="avisa('${v.id}')">Avisar cliente</button>${v.pago?"":`<button class="btn s m" onclick="pagar('${v.id}')">Marcar pago</button><button class="btn w m" onclick="cobrar('${v.id}')">Cobrar</button>`}<button class="btn d m" onclick="del('ven','${v.id}')">Excluir</button></div></div>`}).join("")||'<span class="mu">Nenhum pedido neste filtro. Aprove um orçamento para gerar pedidos.</span>'}</div>`};
+const gv=i=>S.ven.find(x=>x.id===i);
+function setSp(i,s){const v=gv(i);v.sp=s;if(s==="ent")v.dataEnt=hoje();put("ven",v);V.ven();if(confirm("Avisar o cliente pelo WhatsApp?"))avisa(i)}
+function avisa(i){const v=gv(i),s=v.sp||"fila",m={fila:"seu pedido entrou na fila de produção",imp:"seu pedido já está sendo impresso",ent:"seu pedido está pronto/entregue"};wa(v.tel,`Olá, ${v.cli}! Aqui é da ${nm()}: ${m[s]} (${v.item}). 😊`)}
+function cobrar(i){const v=gv(i);wa(v.tel,`Olá, ${v.cli}! Lembrete do pagamento de ${R(v.total)} (${v.item}) – ${nm()}.`)}
+function pagar(i){const f=prompt("Forma de pagamento (Pix, cartão, dinheiro):","Pix");if(f===null)return;const v=gv(i);v.pago=true;v.pg=f;put("ven",v);V.ven()}
+
+V.cli=()=>{$("v").innerHTML=`<div class="card"><h2>Clientes</h2>${S.cli.map(c=>{const t=S.ven.filter(v=>v.cli.toLowerCase()===c.nome.toLowerCase()).reduce((a,v)=>a+v.total,0);return `<div class="item"><b>${esc(c.nome)}</b><div class="mu">${esc(c.tel||"sem telefone")} · comprou ${R(t)}</div><div class="row"><button class="btn w m" onclick="wa('${esc(c.tel)}','Olá, ${esc(c.nome).replace(/&#39;/g,"")}! Aqui é da ${esc(nm())}.')">WhatsApp</button><button class="btn d m" onclick="del('cli','${c.id}')">Excluir</button></div></div>`}).join("")||'<span class="mu">Clientes entram automaticamente ao salvar orçamentos.</span>'}</div>`};
+
+V.fin=()=>{$("v").innerHTML=`<div class="card"><h2>Nova despesa</h2><div class="grid"><div><label>Descrição</label><input id="dd" placeholder="Energia, bico, embalagem…"></div><div><label>Valor (R$)</label><input id="dv" type="number" step="0.01"></div><div><label>Data</label><input id="da" type="date" value="${hoje()}"></div></div><div class="row"><button class="btn" onclick="addDes()">Lançar</button></div></div><div class="card"><h2>Despesas</h2>${S.des.slice().sort((a,b)=>b.data.localeCompare(a.data)).map(d=>`<div class="item"><b>${esc(d.desc)}</b> · ${R(d.valor)}<div class="mu">${fd(d.data)}</div><button class="btn d m" onclick="del('des','${d.id}')">Excluir</button></div>`).join("")||'<span class="mu">Sem despesas.</span>'}</div>`};
+function addDes(){if(!g("dd")||!+g("dv"))return alert("Preencha descrição e valor.");put("des",{id:uid(),desc:g("dd"),valor:+g("dv"),data:g("da")});V.fin()}
+
+V.cfg=()=>{const c=S.cfg;$("v").innerHTML=`<div class="card"><h2>Empresa</h2><div class="grid"><div><label>Nome</label><input id="k0" value="${esc(c.nome)}"></div><div><label>WhatsApp da empresa (DDD+número)</label><input id="k5" value="${esc(c.wa)}" inputmode="tel"></div></div><label style="margin-top:8px">Logo (aparece no sistema e no PDF)</label><input type="file" accept="image/*" onchange="logo(event)">${c.logo?`<div class="row"><img src="${esc(c.logo)}" style="height:50px" alt=""><button class="btn d m" onclick="S.cfg.logo='';putCfg();head();V.cfg()">Remover logo</button></div>`:""}</div>
+<div class="card"><h2>Custos</h2><div class="grid"><div><label>Tarifa de energia (R$/kWh)</label><input id="k1" type="number" step="0.01" value="${c.kwh}"></div><div><label>Potência da impressora (W)</label><input id="k2" type="number" value="${c.w}"></div><div><label>Desgaste da máquina (R$/hora)</label><input id="k3" type="number" step="0.1" value="${c.maq}"></div><div><label>Margem padrão (%)</label><input id="k4" type="number" value="${c.mg}"></div></div><p class="mu">Custo por hora de impressão: ${R(horaCusto())}</p><div class="row"><button class="btn" onclick="saveCfg()">Salvar</button></div></div>
+<div class="card"><h2>Segurança e nuvem</h2><p class="mu">Autenticado como <b>${esc(USER?USER.email:"")}</b>. Somente usuários logados acessam os dados privados.</p></div>`};
+
+function saveCfg(){S.cfg={...S.cfg,nome:g("k0")||"Formaê 3D",wa:g("k5"),kwh:+g("k1"),w:+g("k2"),maq:+g("k3"),mg:+g("k4")};putCfg();head();V.cfg()}
+function logo(e){const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,300/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);S.cfg.logo=c.toDataURL("image/jpeg",0.85);putCfg();head();V.cfg()};im.src=URL.createObjectURL(f)}
+
+var CLI={c:"",t:""};
+function np(){return{nome:"",itens:[{fil:"",peso:""}],horas:"",qtd:1,extras:0,mg:S.cfg.mg}}
+function clean(p){return{nome:p.nome||"",itens:p.itens.filter(r=>r.fil&&r.peso>0).map(r=>({fil:r.fil,peso:+r.peso})),horas:+p.horas||0,qtd:+p.qtd||1,extras:+p.extras||0,mg:+p.mg||0}}
+function calcP(p){const mat=p.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)*p.qtd,maq=horaCusto()*p.horas*p.qtd,custo=mat+maq+p.extras;return{mat,maq,custo,total:custo*(1+p.mg/100)}}
+function calc(o){const r={mat:0,maq:0,custo:0,total:0};prodsOf(o).forEach(p=>{const c=calcP(p);for(const k in r)r[k]+=c[k]});return r}
+function renderProds(){$("prods").innerHTML=PR.map((p,i)=>`<div class="card" style="background:var(--bg);margin:10px 0"><div class="row" style="margin:0;justify-content:space-between"><b>Produto ${i+1}</b>${PR.length>1?`<button class="btn d m" onclick="PR.splice(${i},1);renderProds();pv()">Remover</button>`:""}</div>${S.cat.length?`<label style="margin-top:6px">Do catálogo (opcional)</label><select onchange="usarCat(this.value,${i})"><option value="">— escolher —</option>${S.cat.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("")}</select>`:""}<label style="margin-top:6px">O que o cliente quer</label><textarea rows="2" oninput="PR[${i}].nome=this.value">${esc(p.nome)}</textarea><label style="margin-top:6px">Filamentos por peça <span class="mu">(opcional, dá para completar depois)</span></label>${p.itens.map((r,j)=>`<div class="row" style="margin:6px 0"><div style="flex:2;min-width:150px"><select onchange="PR[${i}].itens[${j}].fil=this.value;pv()">${fopt(r.fil)}</select></div><div style="flex:1;min-width:100px"><input type="number" placeholder="g por peça" value="${r.peso}" oninput="PR[${i}].itens[${j}].peso=+this.value;pv()"></div>${p.itens.length>1?`<button class="btn d m" onclick="PR[${i}].itens.splice(${j},1);renderProds();pv()">✕</button>`:""}</div>`).join("")}<button class="btn s m" onclick="PR[${i}].itens.push({fil:'',peso:''});renderProds()">+ outro filamento</button><div class="grid" style="margin-top:8px"><div><label>Horas por peça</label><input type="number" step="0.1" value="${p.horas}" oninput="PR[${i}].horas=this.value;pv()"></div><div><label>Quantidade</label><input type="number" value="${p.qtd}" oninput="PR[${i}].qtd=this.value;pv()"></div><div><label>Extras (R$)</label><input type="number" value="${p.extras}" oninput="PR[${i}].extras=this.value;pv()"></div><div><label>Margem (%)</label><input type="number" value="${p.mg}" oninput="PR[${i}].mg=this.value;pv()"></div></div><div class="mu" style="margin-top:6px">Subtotal: <b id="sub${i}"></b></div></div>`).join("")}
+function pv(){if(!$("pv"))return;const t={mat:0,maq:0,custo:0,total:0};PR.forEach((p,i)=>{const c=calcP(clean(p));for(const k in t)t[k]+=c[k];const e=$("sub"+i);if(e)e.textContent=R(c.total)});$("pv").innerHTML=`<div><span>Material</span><span>${R(t.mat)}</span></div><div><span>Energia + máquina</span><span>${R(t.maq)}</span></div><div><span>Custo total</span><span>${R(t.custo)}</span></div><div class="tot"><span>Total (${PR.length} ${PR.length>1?"produtos":"produto"})</span><span>${R(t.total)}</span></div>`}
+
+V.orc=()=>{
+$("v").innerHTML=`<div class="card"><h2 id="oh2">Novo orçamento</h2><div class="grid"><div><label>Cliente</label><input id="oc" list="cl" oninput="CLI.c=this.value"><datalist id="cl">${S.cli.map(c=>`<option value="${esc(c.nome)}">`).join("")}</datalist></div><div><label>WhatsApp (DDD+número)</label><input id="ot" inputmode="tel" oninput="CLI.t=this.value"></div></div><div id="prods"></div><div class="row"><button class="btn s m" onclick="PR.push(np());renderProds();pv()">+ Adicionar produto</button></div><div class="sum" id="pv"></div><div class="row"><button class="btn" onclick="saveOrc(0)">${editId?"Salvar alterações":"Salvar"}</button><button class="btn w" onclick="saveOrc(1)">Salvar e enviar no WhatsApp</button>${editId?`<button class="btn s" onclick="go('orc')">Cancelar edição</button>`:""}</div></div>
+<div class="card"><h2>Orçamentos</h2>${S.orc.slice().sort((a,b)=>b.id.localeCompare(a.id)).map(o=>`<div class="item"><b>${o.num?"#"+o.num+" · ":""}${esc(o.cli)}</b> <span class="tag ${o.st==="aprovado"?"ok":o.st==="recusado"?"er":""}">${o.st}</span><div class="mu">${fd(o.data)}</div>${prodsOf(o).map(p=>`<div class="mu">• ${esc(p.nome)} ×${p.qtd}${p.itens.length?" · "+p.itens.map(i=>esc(fnome(F(i.fil)))+" "+i.peso+"g").join(" + "):""}</div>`).join("")}<div class="tot" style="font-size:17px">${pronto(o)?R(o.total):'<span class="tag wn">A calcular · clique em Editar</span>'}</div><div class="row"><button class="btn w m" onclick="sendOrc('${o.id}')">WhatsApp</button><button class="btn s m" onclick="pdf('${o.id}')">PDF</button>${o.st==="pendente"?`<button class="btn s m" onclick="editOrc('${o.id}')">Editar</button><button class="btn m" onclick="aprova('${o.id}')">Aprovar e dar baixa</button><button class="btn s m" onclick="st('${o.id}','recusado')">Recusar</button>`:""}<button class="btn d m" onclick="del('orc','${o.id}')">Excluir</button></div></div>`).join("")||'<span class="mu">Sem orçamentos.</span>'}</div>`;$("oc").value=CLI.c;$("ot").value=CLI.t;if(editId)$("oh2").textContent="Editando orçamento #"+((S.orc.find(x=>x.id===editId)||{}).num||"");renderProds();pv()};
+
+function saveOrc(send){if(!g("oc"))return alert("Informe o nome do cliente.");const ps=PR.map(clean);ps.forEach((p,i)=>{if(!p.nome)p.nome=ps.length>1?"Produto "+(i+1):"Peça impressa em 3D"});const c=calc({prods:ps}),old=editId&&S.orc.find(x=>x.id===editId),o={...(old||{}),id:old?old.id:uid(),num:old?old.num:novoNum(),data:old?old.data:hoje(),cli:g("oc"),tel:g("ot"),prods:ps,item:ps.map(p=>p.nome).join(" + "),qtd:ps.reduce((a,p)=>a+p.qtd,0),custo:c.custo,total:c.total,st:"pendente"};["itens","horas","extras","mg","fil","peso"].forEach(k=>delete o[k]);
+let cl=S.cli.find(x=>x.nome.toLowerCase()===o.cli.toLowerCase());if(!cl){put("cli",{id:uid(),nome:o.cli,tel:o.tel})}else if(o.tel&&cl.tel!==o.tel){cl.tel=o.tel;put("cli",cl)}
+put("orc",o);if(send){if(pronto(o))wa(o.tel,msgOrc(o));else alert("Orçamento salvo, mas ainda sem valor. Informe filamento e horas (em Editar) para calcular e enviar.")}PR=[np()];editId=null;CLI={c:"",t:""};V.orc()}
+function editOrc(i){const o=S.orc.find(x=>x.id===i);editId=i;CLI={c:o.cli,t:o.tel||""};PR=prodsOf(o).map(p=>({nome:p.nome,itens:p.itens.length?p.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}],horas:p.horas||"",qtd:p.qtd,extras:p.extras,mg:p.mg}));V.orc();scrollTo(0,0)}
+function novoNum(){const d=new Date(),p=n=>String(n).padStart(2,"0"),b=p(d.getFullYear()%100)+p(d.getMonth()+1)+p(d.getDate());return b+p(Math.max(0,...S.orc.map(x=>{const s=String(x.num||"").replace("-","");return s.length===8&&s.startsWith(b)?+s.slice(6):0}))+1)}
+function usarCat(i,x){const c=S.cat.find(y=>y.id===i);if(!c)return;const k=cc(c);PR[x]={nome:c.nome+(c.desc?" — "+c.desc:""),itens:c.itens.length?c.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}],horas:c.horas||"",qtd:PR[x]?PR[x].qtd:1,extras:c.extras||0,mg:k>0?Math.round((pc(c)/k-1)*1000)/10:S.cfg.mg};renderProds();pv()}
+function catParaOrc(i){go("orc");usarCat(i,0);scrollTo(0,0)}
+function aprova(i){const o=S.orc.find(x=>x.id===i);if(!pronto(o))return alert("Esse orçamento ainda não tem filamento e valor em todos os produtos. Clique em Editar para completar.");prodsOf(o).forEach(p=>p.itens.forEach(it=>{const f=F(it.fil);if(f){f.rest=Math.max(0,f.rest-it.peso*p.qtd);put("fil",f)}}));o.st="aprovado";put("orc",o);put("ven",{id:uid(),data:hoje(),cli:o.cli,tel:o.tel,item:o.item,total:o.total,custo:o.custo,pago:false,pg:"",orc:o.id,num:o.num,sp:"fila"});alert("Pedido criado na fila e filamentos baixados do estoque.");V.orc()}
+function msgOrc(o){return `Olá, ${o.cli}! Segue seu orçamento${o.num?" nº "+o.num:""} da *${nm()}*:\n\n`+prodsOf(o).map(p=>`📦 ${p.nome} (x${p.qtd}) — ${R(calcP(p).total)}`).join("\n")+`\n\n💰 *Total: ${R(o.total)}*\n\nOrçamento de ${fd(o.data)}. Podemos confirmar o pedido?`}
+
+async function pdf(i){const o=S.orc.find(x=>x.id===i),J=window.jspdf&&window.jspdf.jsPDF;if(!pronto(o))return alert("Complete o orçamento (filamento e valor) antes de gerar o PDF.");if(!J)return alert("A biblioteca de PDF não carregou. Verifique a conexão.");
+const d=new J({unit:"mm",format:"a4"}),c=S.cfg;let y=16,x=15;
+if(c.logo){try{const p=d.getImageProperties(c.logo),h=20,w=Math.min(60,h*p.width/p.height);d.addImage(c.logo,"JPEG",x,y,w,w*p.height/p.width>h?h:w*p.height/p.width)}catch(e){}}else{d.setFontSize(20);d.setFont("helvetica","bold");d.text(nm(),x,y+8)}
+d.setFont("helvetica","bold");d.setFontSize(16);d.text("ORÇAMENTO"+(o.num?" Nº "+o.num:""),195,y+6,{align:"right"});d.setFont("helvetica","normal");d.setFontSize(10);d.text("Data: "+fd(o.data),195,y+12,{align:"right"});
+y=46;d.setDrawColor(232,89,12);d.setLineWidth(0.8);d.line(15,y-6,195,y-6);
+d.setFont("helvetica","bold");d.setFontSize(11);d.text("Cliente",15,y);d.setFont("helvetica","normal");d.text(o.cli+(o.tel?"  ·  "+o.tel:""),40,y);
+y+=12;d.setFillColor(240,238,232);d.rect(15,y-5,180,8,"F");d.setFont("helvetica","bold");d.text("Descrição",17,y);d.text("Qtd",120,y);d.text("Unitário",145,y);d.text("Total",193,y,{align:"right"});
+y+=10;d.setFont("helvetica","normal");
+prodsOf(o).forEach(p=>{const t=calcP(p).total,ln=d.splitTextToSize(p.nome,95);if(y>245){d.addPage();y=20}d.setFontSize(11);d.setTextColor(0);d.text(ln,17,y);d.text(String(p.qtd),120,y);d.text(R(t/p.qtd),145,y);d.text(R(t),193,y,{align:"right"});y+=ln.length*5;d.setFontSize(9);d.setTextColor(110);d.text("Material: "+p.itens.map(it=>fnome(F(it.fil))).join(", "),17,y);y+=8});
+d.setTextColor(0);d.line(15,y,195,y);y+=9;d.setFont("helvetica","bold");d.setFontSize(14);d.text("TOTAL",120,y);d.text(R(o.total),193,y,{align:"right"});
+d.setFont("helvetica","normal");d.setFontSize(9);d.setTextColor(110);d.text("Orçamento válido por 7 dias. Prazo e condições de pagamento a combinar.",15,275);d.text(nm()+(c.wa?"  ·  WhatsApp "+c.wa:""),15,281);
+d.save(`Orcamento-${o.num||""}-${o.cli.replace(/[^\w]+/g,"_")}.pdf`)}
+
+async function carregarDados(){
+  if(!sb||!USER)return;
+  const {data,error}=await sb.from("formae3d_docs").select("collection,id,data");
+  if(error){console.error(error);return alert("Erro ao carregar dados do Supabase.")}
+  DB=true;
+  S=EMPTY_S();
+  (data||[]).forEach(row=>{
+    if

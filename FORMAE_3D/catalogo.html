@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catálogo · Formaê 3D</title>
+<style>
+:root{--bg:#f6f5f2;--sf:#fff;--tx:#1d1d1b;--mu:#6b6b66;--bd:#e3e1db;--ac:#e8590c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151514;--sf:#1f1f1d;--tx:#f1efe9;--mu:#9b9a93;--bd:#33332f;--ac:#ff8a3d;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{text-align:center;padding:36px 20px 20px}h1{margin:0;font-size:30px}h1 b{color:var(--ac)}header p{color:var(--mu);margin:8px 0 0}
+main{max-width:900px;margin:auto;padding:8px 16px 60px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.c{background:var(--sf);border:1px solid var(--bd);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.ph{height:160px;background:var(--bd);display:flex;align-items:center;justify-content:center;font-size:48px}
+.b{padding:14px;display:flex;flex-direction:column;gap:6px;flex:1}.b h2{margin:0;font-size:17px}.b p{margin:0;color:var(--mu);font-size:14px;flex:1}
+.pr{font-size:22px;font-weight:700;color:var(--ac)}
+a.btn{display:block;text-align:center;background:#25d366;color:#053;font-weight:700;text-decoration:none;border-radius:10px;padding:11px}
+footer{text-align:center;color:var(--mu);font-size:13px;padding:0 16px 30px}
+</style></head><body>
+<header><h1 id="tit">Formaê <b>3D</b></h1><p>Peças impressas em 3D sob medida. Escolha um item e peça informações pelo WhatsApp.</p></header>
+<main id="m"><p style="grid-column:1/-1;text-align:center;color:var(--mu)">Carregando catálogo…</p></main>
+<footer>Valores sujeitos a alteração conforme cor, tamanho e quantidade.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://uondvxvghiweiuruqmwt.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_U0rZLXCqWPKQ3V2U6CpoYA_hXcyWDr_";
+const NOME_EMPRESA = "Formaê 3D";
+const WA_EMPRESA = ""; // Ex: "84996646661"
+
+const FALLBACK=[
+  {nome:"Mini Jesus 3 cm",desc:"Mini Jesus sentado, 3 cm.",preco:6,foto:""},
+  {nome:"Mini Jesus 5,5 cm",desc:"Mini Jesus sentado, 5,5 cm.",preco:18,foto:""}
+];
+
+const R=n=>Number(n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const phone=t=>{const d=String(t||"").replace(/\D/g,"");return d?(d.length<=11?"55"+d:d):""};
+const link=t=>WA_EMPRESA?"https://wa.me/"+phone(WA_EMPRESA)+"?text="+encodeURIComponent(t):"";
+
+function render(itens){
+  const parts=NOME_EMPRESA.trim().split(/\s+/);
+  const last=parts.pop();
+  document.getElementById("tit").innerHTML=`${esc(parts.join(" "))} <b>${esc(last)}</b>`;
+  document.getElementById("m").innerHTML=(itens.length?itens:FALLBACK).map(i=>{
+    const preco=+i.preco||0;
+    const msg=`Olá! Vim pelo catálogo da ${NOME_EMPRESA} e quero informações sobre: ${i.nome}`;
+    const href=link(msg);
+    return `<div class="c">
+      <div class="ph">${i.foto?`<img src="${esc(i.foto)}" alt="${esc(i.nome)}" style="width:100%;height:100%;object-fit:cover">`:"" || "🧊"}</div>
+      <div class="b">
+        <h2>${esc(i.nome)}</h2>
+        <p>${esc(i.desc||"")}</p>
+        <div class="pr">${preco>0?R(preco):"Sob consulta"}</div>
+        ${href?`<a class="btn" target="_blank" rel="noopener" href="${href}">Pedir informações</a>`:""}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+(async()=>{
+  let itens=FALLBACK;
+  if(window.supabase&&!SUPABASE_URL.startsWith("SUA_")&&!SUPABASE_ANON_KEY.startsWith("SUA_")){
+    const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+    const {data}=await sb.from("formae3d_docs").select("id,data").eq("collection","cat");
+    if(data&&data.length){
+      itens=data.map(r=>r.data);
+    }
+  }
+  render(itens);
+})();
+</script></body></html>
