@@ -22,8 +22,6 @@ footer{text-align:center;color:var(--mu);font-size:13px;padding:0 16px 30px}
 <script>
 const SUPABASE_URL = "https://uondvxvghiweiuruqmwt.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_U0rZLXCqWPKQ3V2U6CpoYA_hXcyWDr_";
-const NOME_EMPRESA = "Formaê 3D";
-const WA_EMPRESA = ""; // Ex: "84996646661"
 
 const FALLBACK=[
   {nome:"Mini Jesus 3 cm",desc:"Mini Jesus sentado, 3 cm.",preco:6,foto:""},
@@ -33,16 +31,18 @@ const FALLBACK=[
 const R=n=>Number(n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const phone=t=>{const d=String(t||"").replace(/\D/g,"");return d?(d.length<=11?"55"+d:d):""};
-const link=t=>WA_EMPRESA?"https://wa.me/"+phone(WA_EMPRESA)+"?text="+encodeURIComponent(t):"";
+const link=(wa,t)=>wa?"https://wa.me/"+phone(wa)+"?text="+encodeURIComponent(t):"";
 
-function render(itens){
-  const parts=NOME_EMPRESA.trim().split(/\s+/);
+function render(itens,wa,nomeEmpresa){
+  const nome=nomeEmpresa||"Formaê 3D";
+  document.title="Catálogo · "+nome;
+  const parts=nome.trim().split(/\s+/);
   const last=parts.pop();
-  document.getElementById("tit").innerHTML=`${esc(parts.join(" "))} <b>${esc(last)}</b>`;
+  document.getElementById("tit").innerHTML=parts.length?`${esc(parts.join(" "))} <b>${esc(last)}</b>`:`<b>${esc(last)}</b>`;
   document.getElementById("m").innerHTML=(itens.length?itens:FALLBACK).map(i=>{
     const preco=+i.preco||0;
-    const msg=`Olá! Vim pelo catálogo da ${NOME_EMPRESA} e quero informações sobre: ${i.nome}`;
-    const href=link(msg);
+    const msg=`Olá! Vim pelo catálogo da ${nome} e quero informações sobre: ${i.nome}`;
+    const href=link(wa,msg);
     return `<div class="c">
       <div class="ph">${i.foto?`<img src="${esc(i.foto)}" alt="${esc(i.nome)}" style="width:100%;height:100%;object-fit:cover">`:"" || "🧊"}</div>
       <div class="b">
@@ -56,14 +56,20 @@ function render(itens){
 }
 
 (async()=>{
-  let itens=FALLBACK;
+  let itens=FALLBACK,wa="",nome="Formaê 3D";
   if(window.supabase&&!SUPABASE_URL.startsWith("SUA_")&&!SUPABASE_ANON_KEY.startsWith("SUA_")){
     const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-    const {data}=await sb.from("formae3d_docs").select("id,data").eq("collection","cat");
-    if(data&&data.length){
-      itens=data.map(r=>r.data);
+    const {data,error}=await sb.from("formae3d_docs").select("collection,id,data").in("collection",["cat","public_cfg"]);
+    if(!error&&data&&data.length){
+      const cfgRow=data.find(r=>r.collection==="public_cfg"&&r.id==="main");
+      if(cfgRow&&cfgRow.data){
+        wa=cfgRow.data.wa||"";
+        nome=cfgRow.data.nome||nome;
+      }
+      const catRows=data.filter(r=>r.collection==="cat").map(r=>r.data);
+      if(catRows.length)itens=catRows;
     }
   }
-  render(itens);
+  render(itens,wa,nome);
 })();
 </script></body></html>
