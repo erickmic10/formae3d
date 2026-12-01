@@ -258,4 +258,41 @@ async function carregarDados(){
   DB=true;
   S=EMPTY_S();
   (data||[]).forEach(row=>{
-    if
+    if(row.collection==="cfg"&&row.id==="main"){
+      S.cfg={...S.cfg,...row.data};
+    }else if(COLS.includes(row.collection)){
+      S[row.collection].push({...row.data,id:row.id});
+    }
+  });
+  head();nav();V[tab]();
+}
+
+async function init(){
+  if(!window.supabase||SUPABASE_URL.startsWith("SUA_")||SUPABASE_ANON_KEY.startsWith("SUA_")){
+    renderLogin("Configure SUPABASE_URL e SUPABASE_ANON_KEY no arquivo index.html.");
+    return;
+  }
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const {data:{session}}=await sb.auth.getSession();
+  USER=session?.user||null;
+  if(USER){
+    await carregarDados();
+  }else{
+    renderLogin();
+  }
+  sb.auth.onAuthStateChange(async(_event,sess)=>{
+    const nextUser=sess?.user||null;
+    const changed=nextUser?.id!==USER?.id;
+    USER=nextUser;
+    if(USER&&changed){
+      await carregarDados();
+    }else if(!USER){
+      S=EMPTY_S();
+      DB=false;
+      renderLogin();
+    }
+  });
+}
+
+init();
+</script></body></html>
