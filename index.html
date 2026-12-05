@@ -162,8 +162,8 @@ const EMPTY_S=()=>({
   cfg:{nome:"Formaê 3D",slogan:"Transformando ideias em realidade.",wa:"",kwh:0.9,w:200,maq:3,mg:100,horasDia:10,margemProjeto:2,pularDom:true,logo:"",catUrl:""}
 });
 
-let S=EMPTY_S(), tab="dash", sb=null, USER=null, DB=false, editId=null, editCat=null, cfoto="", PR=[], fsp="all", fsol="fila", crows=[{fil:"",peso:""}], solFotos=[];
-let CALC_STATE={nome:"",filId:"",precoKg:110,peso:20,horas:1,qtd:1,extras:0,mg:null,prefillOrc:null};
+let S=EMPTY_S(), tab="dash", sb=null, USER=null, DB=false, editId=null, editCat=null, cfoto="", carred=false, carredModo="ceil1", PR=[], fsp="all", fsol="fila", crows=[{fil:"",peso:""}], cdescs=[], solFotos=[];
+let CALC_STATE={nome:"",filId:"",precoKg:110,peso:20,horas:1,qtd:1,extras:0,mg:null,arred:false,arredModo:"ceil1",prefillOrc:null};
 var CLI={c:"",t:"",emp:"",modoOpcoes:false,solId:null};
 let FIN_STATE={modo:"mes",mes:new Date().toISOString().slice(0,7),ini:new Date().toISOString().slice(0,8)+"01",fim:new Date().toISOString().slice(0,10)};
 let menuCollapsed=false;
@@ -175,10 +175,22 @@ const hoje=()=>new Date().toISOString().slice(0,10), fd=d=>(d||"").split("-").re
 const g=i=>$(i).value, F=f=>S.fil.find(x=>x.id===f), cpg=f=>f?f.preco/f.rolo:0;
 const horaCusto=()=>S.cfg.kwh*S.cfg.w/1000+S.cfg.maq;
 const its=o=>o.itens||[{fil:o.fil,peso:o.peso}];
-const prodsOf=o=>o.prods||[{nome:o.item,opcao:"",itens:its(o),horas:o.horas,qtd:o.qtd,extras:o.extras,mg:o.mg,fotos:[],projeto:null}];
+const prodsOf=o=>o.prods||[{nome:o.item,opcao:"",itens:its(o),horas:o.horas,qtd:o.qtd,extras:o.extras,mg:o.mg,arred:false,arredModo:"ceil1",fotos:[],projeto:null,catDescs:[]}];
 const pronto=o=>o.total>0&&prodsOf(o).every(p=>p.itens.some(i=>i.fil));
 const cc=c=>c.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)+horaCusto()*(c.horas||0)+(c.extras||0);
-const pc=c=>c.preco||Math.round(cc(c)*(1+S.cfg.mg/100)*100)/100;
+
+function arredValor(val, ativo, modo="ceil1"){
+  const n=+val||0;
+  if(!ativo||n<=0)return Math.round(n*100)/100;
+  if(modo==="round1")return Math.round(n);
+  if(modo==="ceil05")return Math.ceil(n*2)/2;
+  return Math.ceil(n);
+}
+
+const pc=c=>{
+  const base=c.preco||c*(1+S.cfg.mg/100);
+  return arredValor(base,!!c.arred,c.arredModo||"ceil1");
+};
 const fnome=f=>f?`${f.marca} ${f.tipo} ${f.cor}`.trim():"filamento removido";
 const phone=t=>{t=String(t||"").replace(/\D/g,"");return t.length<=11?"55"+t:t};
 const nm=()=>S.cfg.nome||"Formaê 3D";
@@ -186,6 +198,32 @@ const sloganCfg=()=>(S.cfg.slogan??"Transformando ideias em realidade.").trim();
 const horasDiaCfg=()=>Math.max(1,+S.cfg.horasDia||10);
 const margemProjCfg=()=>Math.max(0,+(S.cfg.margemProjeto ?? 2));
 const fmtBytes=b=>!b?"":b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFixed(2)+" MB";
+
+function normDescs(arr){
+  return (Array.isArray(arr)?arr:[])
+    .map(d=>({min:Math.max(2,Math.round(+d.min||0)),tipo:d.tipo==="valor"?"valor":"pct",val:Math.max(0,+d.val||0)}))
+    .filter(d=>d.min>=2&&d.val>0)
+    .sort((a,b)=>a.min-b.min);
+}
+
+function precoComDesconto(baseUnit, qtd, descs){
+  const q=Math.max(1,+qtd||1);
+  const lista=normDescs(descs);
+  let regra=null;
+  for(const d of lista){if(q>=d.min)regra=d;}
+  if(!regra)return {unit:baseUnit,regra:null};
+  const unit=regra.tipo==="pct"?baseUnit*(1-regra.val/100):Math.max(0,baseUnit-regra.val);
+  return {unit:Math.round(unit*100)/100,regra};
+}
+
+function fmtRegraDesc(d, baseUnit=0){
+  const alvo=d.tipo==="pct"?`${d.val}%`:`${R(d.val)}/un`;
+  if(baseUnit>0){
+    const finalU=precoComDesconto(baseUnit,d.min,[d]).unit;
+    return `≥ ${d.min} un: -${alvo} (${R(finalU)}/un)`;
+  }
+  return `≥ ${d.min} un: -${alvo}`;
+}
 
 function isMobile(){return window.innerWidth<=820}
 
@@ -420,7 +458,7 @@ function go(t){
       CLI={c:"",t:"",emp:"",modoOpcoes:false,solId:null};
     }
   }
-  if(t==="cat"){editCat=null;cfoto=""}
+  if(t==="cat"){editCat=null;cfoto="";carred=false;carredModo="ceil1";crows=[{fil:"",peso:""}];cdescs=[]}
   nav();V[t]();scrollTo(0,0);
 }
 
@@ -720,8 +758,11 @@ function lancarSolParaOrc(id){
     qtd:Math.max(1,+s.qtd||1),
     extras:0,
     mg:S.cfg.mg,
+    arred:false,
+    arredModo:"ceil1",
     fotos,
-    projeto:null
+    projeto:null,
+    catDescs:[]
   }];
   editId=null;
   tab="orc";
@@ -817,12 +858,13 @@ function calcSimData(){
   const mat=precoGrama*peso*qtd;
   const maq=horaCusto()*horas*qtd;
   const custo=mat+maq+extras;
-  const total=custo*(1+(mgAtual||0)/100);
+  const brutoTotal=custo*(1+(mgAtual||0)/100);
+  const total=arredValor(brutoTotal,!!CALC_STATE.arred,CALC_STATE.arredModo||"ceil1");
   const unit=total/qtd;
   const horasTotais=horas*qtd;
   const sim=horasTotais>0?simularPrazo(horasTotais,horasDiaCfg(),S.cfg.pularDom!==false,margemProjCfg()):null;
 
-  return {mgAtual,fSel,precoGrama,peso,horas,qtd,extras,mat,maq,custo,total,unit,horasTotais,sim};
+  return {mgAtual,fSel,precoGrama,peso,horas,qtd,extras,mat,maq,custo,brutoTotal,total,unit,horasTotais,sim};
 }
 
 function updCalcView(){
@@ -834,9 +876,9 @@ function updCalcView(){
     <div><span>Energia + desgaste (${d.horas}h × ${d.qtd}un · ${R(horaCusto())}/h)</span><b>${R(d.maq)}</b></div>
     <div><span>Extras</span><b>${R(d.extras)}</b></div>
     <div><span>Custo total do lote</span><b>${R(d.custo)}</b></div>
-    <div><span>Preço unitário sugerido</span><b>${R(d.unit)}</b></div>
+    <div><span>Preço unitário${CALC_STATE.arred?" arredondado":" sugerido"}</span><b>${R(d.unit)}</b></div>
     ${d.sim?`<div><span>Tempo de impressão (${d.horasTotais.toFixed(1)}h) · Entrega estimada</span><b>${fd(d.sim.dataEntrega)} (${d.sim.dias} ${d.sim.dias===1?"dia":"dias"})</b></div>`:""}
-    <div class="tot" style="margin-top:6px"><span>Preço sugerido total</span><span>${R(d.total)}</span></div>
+    <div class="tot" style="margin-top:6px"><span>Preço${CALC_STATE.arred?" arredondado":" sugerido"} total</span><span>${R(d.total)}</span></div>
   `;
 }
 
@@ -870,8 +912,11 @@ function jogarSimParaOrc(){
     qtd:d.qtd,
     extras:d.extras,
     mg:d.mgAtual,
+    arred:!!CALC_STATE.arred,
+    arredModo:CALC_STATE.arredModo||"ceil1",
     fotos:[],
-    projeto:null
+    projeto:null,
+    catDescs:[]
   };
   go("orc");
 }
@@ -891,6 +936,14 @@ V.calc=()=>{
         <div><label>Quantidade</label><input id="ccQtd" type="number" min="1" value="${esc(CALC_STATE.qtd)}" oninput="CALC_STATE.qtd=Math.max(1,+this.value||1);updCalcView()"></div>
         <div><label>Extras (R$)</label><input id="ccExtras" type="number" step="0.01" min="0" value="${esc(CALC_STATE.extras)}" oninput="CALC_STATE.extras=+this.value;updCalcView()"></div>
         <div><label>Margem (%)</label><input id="ccMg" type="number" min="0" value="${esc(CALC_STATE.mg)}" oninput="CALC_STATE.mg=+this.value;updCalcView()"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="chk" style="margin:0"><input type="checkbox" ${CALC_STATE.arred?"checked":""} onchange="CALC_STATE.arred=this.checked;updCalcView()"> Arredondar preço</label>
+        <select style="max-width:230px" onchange="CALC_STATE.arredModo=this.value;updCalcView()">
+          <option value="ceil1"${CALC_STATE.arredModo==="ceil1"?" selected":""}>Para cima (R$ 1,00)</option>
+          <option value="round1"${CALC_STATE.arredModo==="round1"?" selected":""}>Mais próximo (R$ 1,00)</option>
+          <option value="ceil05"${CALC_STATE.arredModo==="ceil05"?" selected":""}>Para cima (R$ 0,50)</option>
+        </select>
       </div>
       <div class="sum" id="calcSum"></div>
       <div class="row">
@@ -919,17 +972,94 @@ function sendOrc(i){const o=S.orc.find(x=>x.id===i);if(!pronto(o))return alert("
 
 const crowsHtml=()=>crows.map((r,i)=>`<div class="row" style="margin:6px 0"><div style="flex:2;min-width:150px"><select onchange="crows[${i}].fil=this.value;cv()">${fopt(r.fil)}</select></div><div style="flex:1;min-width:100px"><input type="number" placeholder="g por peça" value="${r.peso}" oninput="crows[${i}].peso=+this.value;cv()"></div>${crows.length>1?`<button class="btn d m" onclick="crows.splice(${i},1);renderCrows();cv()">✕</button>`:""}</div>`).join("");
 function renderCrows(){$("crows").innerHTML=crowsHtml()}
-const cdat=()=>({itens:crows.filter(r=>r.fil&&r.peso>0).map(r=>({fil:r.fil,peso:+r.peso})),horas:+g("ch")||0,extras:+g("ce")||0});
-function cv(){if(!$("cs"))return;const k=cc(cdat()),s=k*(1+S.cfg.mg/100),p=+g("cp")||s;$("cs").innerHTML=`<div><span>Custo (material + energia + extras)</span><span>${R(k)}</span></div><div><span>Sugerido (margem ${S.cfg.mg}%)</span><span>${R(s)}</span></div><div class="tot"><span>Preço no catálogo</span><span>${R(p)}</span></div>`}
+
+function renderCdescs(){
+  const box=$("cdescs");
+  if(!box)return;
+  if(!cdescs.length){
+    box.innerHTML=`<div class="mu" style="margin-bottom:6px">Nenhum desconto por quantidade configurado.</div>`;
+    return;
+  }
+  box.innerHTML=cdescs.map((d,i)=>`
+    <div class="row" style="margin:6px 0">
+      <div style="flex:1;min-width:120px">
+        <label>A partir de (peças)</label>
+        <input type="number" min="2" step="1" placeholder="Ex: 10" value="${esc(d.min)}" oninput="cdescs[${i}].min=this.value;cv()">
+      </div>
+      <div style="flex:1;min-width:120px">
+        <label>Tipo de desconto</label>
+        <select onchange="cdescs[${i}].tipo=this.value;cv()">
+          <option value="pct"${d.tipo==="pct"?" selected":""}>Por cento (%)</option>
+          <option value="valor"${d.tipo==="valor"?" selected":""}>Reais por peça (R$)</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:110px">
+        <label>${d.tipo==="valor"?"Desconto (R$/un)":"Desconto (%)"}</label>
+        <input type="number" min="0" step="0.01" placeholder="${d.tipo==="valor"?"Ex: 1.50":"Ex: 10"}" value="${esc(d.val)}" oninput="cdescs[${i}].val=this.value;cv()">
+      </div>
+      <button type="button" class="btn d m" style="margin-top:18px" onclick="cdescs.splice(${i},1);renderCdescs();cv()">✕</button>
+    </div>
+  `).join("");
+}
+
+function addCdesc(){
+  const ultimo=cdescs[cdescs.length-1];
+  const proxMin=ultimo&&+ultimo.min>=2?Math.round(+ultimo.min)*2:10;
+  cdescs.push({min:proxMin,tipo:"pct",val:10});
+  renderCdescs();
+  cv();
+}
+
+const cdat=()=>({itens:crows.filter(r=>r.fil&&r.peso>0).map(r=>({fil:r.fil,peso:+r.peso})),horas:+g("ch")||0,extras:+g("ce")||0,descontos:normDescs(cdescs),arred:!!carred,arredModo:carredModo||"ceil1"});
+function cv(){
+  if(!$("cs"))return;
+  const d=cdat();
+  const k=cc(d),s=k*(1+S.cfg.mg/100),rawP=+g("cp")||s,p=arredValor(rawP,d.arred,d.arredModo);
+  const faixasHtml=d.descontos.length
+    ?`<div style="flex-direction:column;gap:2px;margin-top:4px;border-top:1px dashed var(--bd);padding-top:6px"><span class="mu">Descontos gradativos:</span>${d.descontos.map(x=>`<span class="mu">• ${esc(fmtRegraDesc(x,p))} (total ${R(precoComDesconto(p,x.min,[x]).unit*x.min)} p/ ${x.min} un)</span>`).join("")}</div>`
+    :"";
+  $("cs").innerHTML=`<div><span>Custo (material + energia + extras)</span><span>${R(k)}</span></div><div><span>Sugerido (margem ${S.cfg.mg}%)</span><span>${R(s)}</span></div><div class="tot"><span>Preço unitário${d.arred?" arredondado":""}</span><span>${R(p)}</span></div>${faixasHtml}`;
+}
 
 V.cat=()=>{const c=editCat&&S.cat.find(x=>x.id===editCat)||{};
 const defaultUrl=location.origin+"/catalogo.html";
-$("v").innerHTML=`<div class="card"><h2>${editCat?"Editar item":"Novo item do catálogo"}</h2><div class="grid"><div><label>Nome</label><input id="cn" value="${esc(c.nome||"")}"></div><div><label>Preço de venda (R$) · vazio = sugerido</label><input id="cp" type="number" step="0.01" value="${c.preco||""}" oninput="cv()"></div></div><label style="margin-top:8px">Descrição</label><textarea id="cd" rows="2">${esc(c.desc||"")}</textarea><label style="margin-top:8px">Filamentos por peça</label><div id="crows"></div><button class="btn s m" onclick="crows.push({fil:'',peso:''});renderCrows()">+ outro filamento</button><div class="grid" style="margin-top:10px"><div><label>Horas de impressão</label><input id="ch" type="number" step="0.1" value="${c.horas||""}" oninput="cv()"></div><div><label>Extras (R$)</label><input id="ce" type="number" value="${c.extras||0}" oninput="cv()"></div><div><label>Foto (opcional)</label><input type="file" accept="image/*" onchange="cfotoUp(event)"><div id="cfp">${cfoto?`<img src="${esc(cfoto)}" style="height:40px;margin-top:4px" alt="">`:""}</div></div></div><div class="sum" id="cs"></div><div class="row"><button class="btn" onclick="saveCat()">${editCat?"Salvar alterações":"Adicionar ao catálogo"}</button>${editCat?`<button class="btn s" onclick="go('cat')">Cancelar</button>`:""}</div></div>
-<div class="card"><h2>Link público do catálogo</h2><label>URL do catálogo</label><input value="${esc(S.cfg.catUrl||defaultUrl)}" onchange="S.cfg.catUrl=this.value.trim();putCfg();V.cat()"><p class="mu">O arquivo <code>catalogo.html</code> busca automaticamente os itens e o WhatsApp configurados aqui.</p><button class="btn w m" onclick="shareCat()">Compartilhar link no WhatsApp</button></div>
-<div class="card"><h2>Catálogo (${S.cat.length})</h2>${S.cat.map(c=>`<div class="item" style="display:flex;gap:10px">${c.foto?`<img src="${esc(c.foto)}" style="width:64px;height:64px;object-fit:cover;border-radius:8px" alt="">`:""}<div style="flex:1"><b>${esc(c.nome)}</b><div class="mu">${esc(c.desc||"")}</div><div class="mu">${c.itens.map(i=>esc(fnome(F(i.fil)))+" "+i.peso+"g").join(" + ")||"sem consumo definido"}${c.horas?" · "+c.horas+"h":""}</div><div>Custo ${R(cc(c))} · <b>Preço ${pc(c)>0?R(pc(c)):"sob consulta"}</b></div><div class="row"><button class="btn m" onclick="catParaOrc('${c.id}')">Usar em orçamento</button><button class="btn s m" onclick="editCatItem('${c.id}')">Editar</button><button class="btn d m" onclick="del('cat','${c.id}')">Excluir</button></div></div></div>`).join("")||'<span class="mu">Cadastre os produtos que você vende.</span>'}</div>`;renderCrows();cv()};
+$("v").innerHTML=`<div class="card"><h2>${editCat?"Editar item":"Novo item do catálogo"}</h2>
+<div class="grid"><div><label>Nome</label><input id="cn" value="${esc(c.nome||"")}"></div><div><label>Preço unitário de venda (R$) · vazio = sugerido</label><input id="cp" type="number" step="0.01" value="${c.preco||""}" oninput="cv()"></div></div>
+<label style="margin-top:8px">Descrição</label><textarea id="cd" rows="2">${esc(c.desc||"")}</textarea>
+<label style="margin-top:8px">Filamentos por peça</label><div id="crows"></div><button type="button" class="btn s m" onclick="crows.push({fil:'',peso:''});renderCrows()">+ outro filamento</button>
+<div class="grid" style="margin-top:10px"><div><label>Horas de impressão</label><input id="ch" type="number" step="0.1" value="${c.horas||""}" oninput="cv()"></div><div><label>Extras (R$)</label><input id="ce" type="number" value="${c.extras||0}" oninput="cv()"></div><div><label>Foto (opcional)</label><input type="file" accept="image/*" onchange="cfotoUp(event)"><div id="cfp">${cfoto?`<img src="${esc(cfoto)}" style="height:40px;margin-top:4px" alt="">`:""}</div></div></div>
 
-function saveCat(){const d=cdat();if(!g("cn"))return alert("Dê um nome ao item.");const old=editCat&&S.cat.find(x=>x.id===editCat);put("cat",{...(old||{}),id:old?old.id:uid(),nome:g("cn"),desc:g("cd"),...d,preco:+g("cp")||0,foto:cfoto||(old&&old.foto)||""});crows=[{fil:"",peso:""}];editCat=null;cfoto="";V.cat()}
-function editCatItem(i){const c=S.cat.find(x=>x.id===i);editCat=i;crows=c.itens.length?c.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}];cfoto=c.foto||"";V.cat();scrollTo(0,0)}
+<div class="row" style="margin-top:10px">
+  <label class="chk" style="margin:0"><input type="checkbox" ${carred?"checked":""} onchange="carred=this.checked;cv()"> Arredondar preço</label>
+  <select style="max-width:230px" onchange="carredModo=this.value;cv()">
+    <option value="ceil1"${carredModo==="ceil1"?" selected":""}>Para cima (R$ 1,00)</option>
+    <option value="round1"${carredModo==="round1"?" selected":""}>Mais próximo (R$ 1,00)</option>
+    <option value="ceil05"${carredModo==="ceil05"?" selected":""}>Para cima (R$ 0,50)</option>
+  </select>
+</div>
+
+<div class="card-sub" style="margin-top:12px">
+  <div class="row" style="margin:0 0 6px;justify-content:space-between">
+    <b>Descontos gradativos por quantidade</b>
+    <button type="button" class="btn s m" onclick="addCdesc()">+ adicionar faixa</button>
+  </div>
+  <p class="mu" style="margin:0 0 6px">Defina descontos a partir de X peças (em % ou R$ por peça). Você pode adicionar várias faixas.</p>
+  <div id="cdescs"></div>
+</div>
+
+<div class="sum" id="cs"></div>
+<div class="row"><button class="btn" onclick="saveCat()">${editCat?"Salvar alterações":"Adicionar ao catálogo"}</button>${editCat?`<button class="btn s" onclick="go('cat')">Cancelar</button>`:""}</div></div>
+
+<div class="card"><h2>Link público do catálogo</h2><label>URL do catálogo</label><input value="${esc(S.cfg.catUrl||defaultUrl)}" onchange="S.cfg.catUrl=this.value.trim();putCfg();V.cat()"><p class="mu">O arquivo <code>catalogo.html</code> busca automaticamente os itens e o WhatsApp configurados aqui.</p><button class="btn w m" onclick="shareCat()">Compartilhar link no WhatsApp</button></div>
+
+<div class="card"><h2>Catálogo (${S.cat.length})</h2>${S.cat.map(c=>{
+  const baseP=pc(c);
+  const descs=normDescs(c.descontos);
+  return `<div class="item" style="display:flex;gap:10px">${c.foto?`<img src="${esc(c.foto)}" style="width:64px;height:64px;object-fit:cover;border-radius:8px" alt="">`:""}<div style="flex:1"><b>${esc(c.nome)}</b>${c.arred?` <span class="tag">Arredondado</span>`:""}<div class="mu">${esc(c.desc||"")}</div><div class="mu">${c.itens.map(i=>esc(fnome(F(i.fil)))+" "+i.peso+"g").join(" + ")||"sem consumo definido"}${c.horas?" · "+c.horas+"h":""}</div><div>Custo ${R(cc(c))} · <b>Preço ${baseP>0?R(baseP):"sob consulta"}</b></div>${descs.length?`<div class="row" style="margin-top:6px">${descs.map(d=>`<span class="tag ok">${esc(fmtRegraDesc(d,baseP))}</span>`).join("")}</div>`:""}<div class="row"><button class="btn m" onclick="catParaOrc('${c.id}')">Usar em orçamento</button><button class="btn s m" onclick="editCatItem('${c.id}')">Editar</button><button class="btn d m" onclick="del('cat','${c.id}')">Excluir</button></div></div></div>`;
+}).join("")||'<span class="mu">Cadastre os produtos que você vende.</span>'}</div>`;renderCrows();renderCdescs();cv()};
+
+function saveCat(){const d=cdat();if(!g("cn"))return alert("Dê um nome ao item.");const old=editCat&&S.cat.find(x=>x.id===editCat);put("cat",{...(old||{}),id:old?old.id:uid(),nome:g("cn"),desc:g("cd"),...d,preco:+g("cp")||0,foto:cfoto||(old&&old.foto)||""});crows=[{fil:"",peso:""}];cdescs=[];editCat=null;cfoto="";carred=false;carredModo="ceil1";V.cat()}
+function editCatItem(i){const c=S.cat.find(x=>x.id===i);editCat=i;crows=c.itens.length?c.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}];cdescs=normDescs(c.descontos).map(d=>({...d}));carred=!!c.arred;carredModo=c.arredModo||"ceil1";cfoto=c.foto||"";V.cat();scrollTo(0,0)}
 function cfotoUp(e){const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);cfoto=c.toDataURL("image/jpeg",0.8);$("cfp").innerHTML=`<img src="${cfoto}" style="height:40px;margin-top:4px" alt="">`};im.src=URL.createObjectURL(f)}
 function shareCat(){const u=S.cfg.catUrl||(location.origin+"/catalogo.html");wa("","Olá! Veja o catálogo da "+nm()+": "+u)}
 
@@ -992,7 +1122,7 @@ V.cfg=()=>{const c=S.cfg;$("v").innerHTML=`
 function saveCfg(){S.cfg={...S.cfg,nome:g("k0")||"Formaê 3D",slogan:g("k9"),wa:g("k5"),kwh:+g("k1"),w:+g("k2"),maq:+g("k3"),mg:+g("k4"),horasDia:Math.max(1,+g("k6")||10),margemProjeto:Math.max(0,+g("k8")||0),pularDom:$("k7").checked};putCfg();head();V.cfg();alert("Configurações salvas.")}
 function logo(e){const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,300/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);S.cfg.logo=c.toDataURL("image/jpeg",0.85);putCfg();head();V.cfg()};im.src=URL.createObjectURL(f)}
 
-function np(){return{nome:"",opcao:"",itens:[{fil:"",peso:""}],horas:"",qtd:1,extras:0,mg:S.cfg.mg,fotos:[],projeto:null}}
+function np(){return{nome:"",opcao:"",itens:[{fil:"",peso:""}],horas:"",qtd:1,extras:0,mg:S.cfg.mg,arred:false,arredModo:"ceil1",fotos:[],projeto:null,catDescs:[]}}
 function clean(p){return{
   nome:p.nome||"",
   opcao:p.opcao||"",
@@ -1001,19 +1131,42 @@ function clean(p){return{
   qtd:+p.qtd||1,
   extras:+p.extras||0,
   mg:+p.mg||0,
+  arred:!!p.arred,
+  arredModo:p.arredModo||"ceil1",
   fotos:(p.fotos||[]).slice(0,2),
-  projeto:p.projeto||null
+  projeto:p.projeto||null,
+  catDescs:normDescs(p.catDescs)
 }}
-function calcP(p){const mat=p.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)*p.qtd,maq=horaCusto()*p.horas*p.qtd,custo=mat+maq+p.extras;return{mat,maq,custo,total:custo*(1+p.mg/100)}}
+function calcP(p){
+  const mat=p.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)*p.qtd;
+  const maq=horaCusto()*p.horas*p.qtd;
+  const custo=mat+maq+p.extras;
+  const bruto=custo*(1+p.mg/100);
+  const total=arredValor(bruto,!!p.arred,p.arredModo||"ceil1");
+  return{mat,maq,custo,bruto,total};
+}
 function calc(o){
   const ps=prodsOf(o);
   if(o.modoOpcoes&&ps.length){
     const first=calcP(ps[0]);
     return {...first};
   }
-  const r={mat:0,maq:0,custo:0,total:0};
+  const r={mat:0,maq:0,custo:0,bruto:0,total:0};
   ps.forEach(p=>{const c=calcP(p);for(const k in r)r[k]+=c[k]});
   return r;
+}
+
+function aplicarDescontoCatNaQtd(prodIdx){
+  const p=PR[prodIdx];
+  if(!p||!p.catDescs||!p.catDescs.length)return;
+  const q=Math.max(1,+p.qtd||1);
+  const cl=clean({...p,qtd:q});
+  const baseCusto=cl.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)+horaCusto()*cl.horas+(cl.extras/q);
+  if(baseCusto<=0||typeof p.baseUnit!=="number"||p.baseUnit<=0)return;
+  const {unit}=precoComDesconto(p.baseUnit,q,p.catDescs);
+  p.mg=Math.round((unit/baseCusto-1)*10000)/100;
+  const mgInp=$("pmg"+prodIdx);
+  if(mgInp)mgInp.value=p.mg;
 }
 
 function addProdFotos(prodIdx, ev){
@@ -1089,10 +1242,12 @@ function renderProds(){
   $("prods").innerHTML=PR.map((p,i)=>{
     const fotos=p.fotos||[];
     const proj=p.projeto||null;
+    const descs=normDescs(p.catDescs);
     const tituloCard=opMode?`Opção ${i+1}`:`Produto ${i+1}`;
     return `<div class="card-sub">
       <div class="row" style="margin:0;justify-content:space-between"><b>${tituloCard}</b>${PR.length>1?`<button class="btn d m" onclick="PR.splice(${i},1);renderProds();pv()">Remover</button>`:""}</div>
       ${S.cat.length?`<label style="margin-top:8px">Do catálogo (opcional)</label><select onchange="usarCat(this.value,${i})"><option value="">— escolher —</option>${S.cat.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("")}</select>`:""}
+      ${descs.length?`<div class="row" style="margin-top:6px"><span class="mu">Tabela atacado:</span>${descs.map(d=>`<span class="tag ok">${esc(fmtRegraDesc(d,p.baseUnit||0))}</span>`).join("")}</div>`:""}
       ${opMode?`<div style="margin-top:8px"><label>Título da opção / acabamento</label><input value="${esc(p.opcao||"")}" placeholder="Ex: Completo (com argola e corrente metálica instalada)" oninput="PR[${i}].opcao=this.value"></div>`:""}
       <label style="margin-top:8px">${opMode&&i>0?"Descrição do produto (vazio = usa o mesmo da Opção 1)":"O que o cliente quer"}</label><textarea rows="2" placeholder="Ex: Chaveiro 3D modelo Anilha (25 KG) – Personalizado em relevo (Preto e Branco)" oninput="PR[${i}].nome=this.value">${esc(p.nome)}</textarea>
       <label style="margin-top:8px">Filamentos por peça <span class="mu">(opcional, dá para completar depois)</span></label>
@@ -1100,9 +1255,18 @@ function renderProds(){
       <button class="btn s m" onclick="PR[${i}].itens.push({fil:'',peso:''});renderProds()">+ outro filamento</button>
       <div class="grid" style="margin-top:10px">
         <div><label>Horas por peça</label><input type="number" step="0.1" value="${p.horas}" oninput="PR[${i}].horas=this.value;pv()"></div>
-        <div><label>Quantidade</label><input type="number" value="${p.qtd}" oninput="PR[${i}].qtd=this.value;pv()"></div>
+        <div><label>Quantidade</label><input type="number" value="${p.qtd}" oninput="PR[${i}].qtd=this.value;aplicarDescontoCatNaQtd(${i});pv()"></div>
         <div><label>Extras (R$)</label><input type="number" value="${p.extras}" oninput="PR[${i}].extras=this.value;pv()"></div>
-        <div><label>Margem (%)</label><input type="number" value="${p.mg}" oninput="PR[${i}].mg=this.value;pv()"></div>
+        <div><label>Margem (%)</label><input id="pmg${i}" type="number" step="0.1" value="${p.mg}" oninput="PR[${i}].mg=this.value;pv()"></div>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <label class="chk" style="margin:0"><input type="checkbox" ${p.arred?"checked":""} onchange="PR[${i}].arred=this.checked;pv()"> Arredondar preço</label>
+        <select style="max-width:220px" onchange="PR[${i}].arredModo=this.value;pv()">
+          <option value="ceil1"${(p.arredModo||"ceil1")==="ceil1"?" selected":""}>Para cima (R$ 1,00)</option>
+          <option value="round1"${p.arredModo==="round1"?" selected":""}>Mais próximo (R$ 1,00)</option>
+          <option value="ceil05"${p.arredModo==="ceil05"?" selected":""}>Para cima (R$ 0,50)</option>
+        </select>
       </div>
 
       <div class="grid" style="margin-top:10px">
@@ -1130,7 +1294,9 @@ function pv(){
       const cl=clean(p);
       const c=calcP(cl);
       const e=$("sub"+i);
-      if(e)e.textContent=`${R(c.total)} (${R(c.total/Math.max(1,cl.qtd))}/un)`;
+      const ativa=p.catDescs&&p.catDescs.length?precoComDesconto(p.baseUnit||0,cl.qtd,p.catDescs).regra:null;
+      const badgeDesc=ativa?` · desc. ≥${ativa.min}un aplicado`:"";
+      if(e)e.textContent=`${R(c.total)} (${R(c.total/Math.max(1,cl.qtd))}/un${badgeDesc})`;
       const rotulo=cl.opcao||`Opção ${i+1}`;
       return `<div><span><b>Opção ${i+1}:</b> ${esc(rotulo)} (${R(c.total/Math.max(1,cl.qtd))}/un)</span><b>${R(c.total)}</b></div>`;
     }).join("");
@@ -1143,7 +1309,9 @@ function pv(){
     const c=calcP(cl);
     for(const k in t)t[k]+=c[k];
     const e=$("sub"+i);
-    if(e)e.textContent=`${R(c.total)} (${R(c.total/Math.max(1,cl.qtd))}/un)`;
+    const ativa=p.catDescs&&p.catDescs.length?precoComDesconto(p.baseUnit||0,cl.qtd,p.catDescs).regra:null;
+    const badgeDesc=ativa?` · desc. ≥${ativa.min}un aplicado`:"";
+    if(e)e.textContent=`${R(c.total)} (${R(c.total/Math.max(1,cl.qtd))}/un${badgeDesc})`;
   });
   $("pv").innerHTML=`<div><span>Material</span><span>${R(t.mat)}</span></div><div><span>Energia + máquina</span><span>${R(t.maq)}</span></div><div><span>Custo total</span><span>${R(t.custo)}</span></div><div class="tot"><span>Total (${PR.length} ${PR.length>1?"produtos":"produto"})</span><span>${R(t.total)}</span></div>`;
 }
@@ -1161,8 +1329,11 @@ function toggleModoOpcoes(checked){
       qtd:base.qtd,
       extras:0,
       mg:base.mg,
+      arred:!!base.arred,
+      arredModo:base.arredModo||"ceil1",
       fotos:[],
-      projeto:null
+      projeto:null,
+      catDescs:[]
     });
   }
   renderProds();
@@ -1265,14 +1436,41 @@ function editOrc(i){
     qtd:p.qtd,
     extras:p.extras,
     mg:p.mg,
+    arred:!!p.arred,
+    arredModo:p.arredModo||"ceil1",
     fotos:(p.fotos||[]).slice(0,2),
-    projeto:p.projeto||null
+    projeto:p.projeto||null,
+    catDescs:normDescs(p.catDescs)
   }));
   V.orc();scrollTo(0,0);
 }
 
 function novoNum(){const d=new Date(),p=n=>String(n).padStart(2,"0"),b=p(d.getFullYear()%100)+p(d.getMonth()+1)+p(d.getDate());return b+p(Math.max(0,...S.orc.map(x=>{const s=String(x.num||"").replace("-","");return s.length===8&&s.startsWith(b)?+s.slice(6):0}))+1)}
-function usarCat(i,x){const c=S.cat.find(y=>y.id===i);if(!c)return;const k=cc(c);PR[x]={nome:c.nome+(c.desc?" — "+c.desc:""),opcao:PR[x]?.opcao||"",itens:c.itens.length?c.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}],horas:c.horas||"",qtd:PR[x]?PR[x].qtd:1,extras:c.extras||0,mg:k>0?Math.round((pc(c)/k-1)*1000)/10:S.cfg.mg,fotos:c.foto?[c.foto]:(PR[x]&&PR[x].fotos)||[],projeto:(PR[x]&&PR[x].projeto)||null};renderProds();pv()}
+function usarCat(i,x){
+  const c=S.cat.find(y=>y.id===i);
+  if(!c)return;
+  const k=cc(c);
+  const baseUnit=pc(c);
+  const qtdAtual=Math.max(1,+(PR[x]&&PR[x].qtd)||1);
+  const descs=normDescs(c.descontos);
+  const {unit}=precoComDesconto(baseUnit,qtdAtual,descs);
+  PR[x]={
+    nome:c.nome+(c.desc?" — "+c.desc:""),
+    opcao:PR[x]?.opcao||"",
+    itens:c.itens.length?c.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}],
+    horas:c.horas||"",
+    qtd:qtdAtual,
+    extras:c.extras||0,
+    mg:k>0?Math.round((unit/k-1)*10000)/100:S.cfg.mg,
+    arred:!!c.arred,
+    arredModo:c.arredModo||"ceil1",
+    fotos:c.foto?[c.foto]:(PR[x]&&PR[x].fotos)||[],
+    projeto:(PR[x]&&PR[x].projeto)||null,
+    catDescs:descs,
+    baseUnit
+  };
+  renderProds();pv();
+}
 function catParaOrc(i){go("orc");usarCat(i,0);scrollTo(0,0)}
 
 function abrirAprovacao(i){
