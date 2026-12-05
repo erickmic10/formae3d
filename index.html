@@ -97,16 +97,17 @@ const SUPABASE_URL = "https://uondvxvghiweiuruqmwt.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_U0rZLXCqWPKQ3V2U6CpoYA_hXcyWDr_";
 const STORAGE_BUCKET = "formae3d-projetos";
 
-const TABS=[["dash","Painel"],["calc","Calculadora"],["fil","Filamentos"],["orc","Orçamentos"],["cat","Catálogo"],["ven","Pedidos"],["cli","Clientes"],["fin","Despesas"],["cfg","Config"]];
-const COLS=["fil","cli","orc","ven","des","cat"],SP={fila:"Na fila",imp:"Imprimindo",ent:"Entregue"};
+const TABS=[["dash","Painel"],["sol","Solicitações"],["calc","Calculadora"],["fil","Filamentos"],["orc","Orçamentos"],["cat","Catálogo"],["ven","Pedidos"],["cli","Clientes"],["fin","Despesas"],["cfg","Config"]];
+const COLS=["fil","cli","orc","ven","des","cat","sol"],SP={fila:"Na fila",imp:"Imprimindo",ent:"Entregue"};
+const SOL_ST={fila:"Na fila",orcado:"No orçamento",feito:"Feito",nao_quis:"Não quis"};
 const EMPTY_S=()=>({
-  fil:[],cli:[],orc:[],ven:[],des:[],cat:[],
+  fil:[],cli:[],orc:[],ven:[],des:[],cat:[],sol:[],
   cfg:{nome:"Formaê 3D",slogan:"Transformando ideias em realidade.",wa:"",kwh:0.9,w:200,maq:3,mg:100,horasDia:10,margemProjeto:2,pularDom:true,logo:"",catUrl:""}
 });
 
-let S=EMPTY_S(), tab="dash", sb=null, USER=null, DB=false, editId=null, editCat=null, cfoto="", PR=[], fsp="all", crows=[{fil:"",peso:""}];
+let S=EMPTY_S(), tab="dash", sb=null, USER=null, DB=false, editId=null, editCat=null, cfoto="", PR=[], fsp="all", fsol="fila", crows=[{fil:"",peso:""}], solFotos=[];
 let CALC_STATE={nome:"",filId:"",precoKg:110,peso:20,horas:1,qtd:1,extras:0,mg:null,prefillOrc:null};
-var CLI={c:"",t:"",emp:"",modoOpcoes:false};
+var CLI={c:"",t:"",emp:"",modoOpcoes:false,solId:null};
 
 const $=i=>document.getElementById(i), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const R=n=>(+n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -299,21 +300,26 @@ function head(){
 
 function nav(){
   $("nav").style.display=USER?"flex":"none";
-  $("nav").innerHTML=TABS.map(t=>`<button class="${t[0]===tab?"on":""}" onclick="go('${t[0]}')">${t[1]}</button>`).join("");
+  $("nav").innerHTML=TABS.map(t=>{
+    const badge=t[0]==="sol"?` (${S.sol.filter(x=>(x.st||"fila")==="fila").length})`:"";
+    return `<button class="${t[0]===tab?"on":""}" onclick="go('${t[0]}')">${t[1]}${badge}</button>`;
+  }).join("");
 }
 
 function go(t){
   if(!USER)return renderLogin();
   tab=t;
+  if(t==="sol"){solFotos=[]}
   if(t==="orc"){
     if(CALC_STATE.prefillOrc){
       PR=[CALC_STATE.prefillOrc];
       CALC_STATE.prefillOrc=null;
-    }else{
+      CLI={c:"",t:"",emp:"",modoOpcoes:false,solId:null};
+    }else if(!CLI.solId){
       PR=[np()];
+      editId=null;
+      CLI={c:"",t:"",emp:"",modoOpcoes:false,solId:null};
     }
-    editId=null;
-    CLI={c:"",t:"",emp:"",modoOpcoes:false};
   }
   if(t==="cat"){editCat=null;cfoto=""}
   nav();V[t]();scrollTo(0,0);
@@ -332,7 +338,7 @@ V.dash=()=>{
   const baixo=S.fil.filter(f=>f.rest<f.rolo*0.25);
   const n=s=>S.ven.filter(v=>(v.sp||"fila")===s).length;
   const hFila=horasFilaAtiva();
-  const proxPedidos=S.ven.filter(v=>(v.sp||"fila")!=="ent").slice(-4).reverse();
+  const filaAprovados=S.ven.filter(v=>(v.sp||"fila")!=="ent");
 
   $("v").innerHTML=`
     <div class="grid">
@@ -342,20 +348,24 @@ V.dash=()=>{
       <div class="kpi"><small>Resultado líquido</small><div class="val" style="color:${resLiq>=0?"var(--ok)":"var(--er)"}">${R(resLiq)}</div><span class="hint">${resLiq>=0?"Saldo positivo":"Saldo negativo"}</span></div>
       <div class="kpi"><small>A receber</small><div class="val">${R(rec)}</div><span class="hint">Pedidos pendentes de pagamento</span></div>
       <div class="kpi"><small>Orçamentos pendentes</small><div class="val">${pend}</div><span class="hint">Aguardando aprovação</span></div>
-      <div class="kpi"><small>Produção ativa</small><div class="val">${n("fila")+n("imp")}</div><span class="hint">${n("fila")} na fila · ${n("imp")} imprimindo</span></div>
+      <div class="kpi"><small>Pedidos aprovados na fila</small><div class="val">${n("fila")+n("imp")}</div><span class="hint">${n("fila")} na fila · ${n("imp")} imprimindo</span></div>
       <div class="kpi"><small>Carga na fila</small><div class="val">${hFila.toFixed(1)}h</div><span class="hint">${horasDiaCfg()}h/dia · +${margemProjCfg()}h/proj</span></div>
     </div>
 
     <div class="grid" style="margin-top:12px">
       <div class="card" style="margin:0">
-        <h2>Fila de produção</h2>
-        ${proxPedidos.length?proxPedidos.map(v=>{
+        <h2>Fila de pedidos aprovados (${filaAprovados.length})</h2>
+        ${filaAprovados.length?filaAprovados.map((v,idx)=>{
           const s=v.sp||"fila";
           return `<div class="item">
-            <b>${v.num?"#"+v.num+" · ":""}${esc(v.cli)}</b> <span class="tag ${s==="imp"?"wn":""}">${SP[s]}</span>
-            <div class="mu">${esc(v.item)}${v.previsao?` · prev. ${fd(v.previsao)}`:""}</div>
+            <b>${idx+1}º · ${v.num?"#"+v.num+" · ":""}${esc(v.cli)}</b> <span class="tag ${s==="imp"?"wn":""}">${SP[s]}</span>${v.previsao?` <span class="tag">Prev. ${fd(v.previsao)}</span>`:""}
+            <div class="mu">${esc(v.item)}</div>
+            <div class="row" style="margin-top:6px">
+              ${s==="fila"?`<button class="btn m" onclick="setSp('${v.id}','imp')">▶ Iniciar impressão</button>`:""}
+              ${s==="imp"?`<button class="btn m" onclick="setSp('${v.id}','ent')">✔ Entregue</button>`:""}
+            </div>
           </div>`;
-        }).join(""):`<span class="mu">Nenhum pedido em produção no momento.</span>`}
+        }).join(""):`<span class="mu">Nenhum pedido aprovado na fila no momento.</span>`}
       </div>
 
       <div class="card" style="margin:0">
@@ -364,6 +374,178 @@ V.dash=()=>{
       </div>
     </div>
   `;
+};
+
+function renderSolFotosPrev(){
+  const box=$("solFotoPrev");
+  if(!box)return;
+  box.innerHTML=solFotos.map((src,idx)=>`<div class="thumb-box"><img src="${esc(src)}" alt="" onclick="verImagem(this.src,'Referência ${idx+1} da solicitação')"><button type="button" class="thumb-rm" onclick="rmSolFoto(${idx})">✕</button></div>`).join("");
+  if($("solFotoInp"))$("solFotoInp").disabled=solFotos.length>=2;
+}
+
+function solFotoUp(ev){
+  const files=Array.from(ev.target.files||[]);
+  ev.target.value="";
+  if(!files.length)return;
+  const vagas=2-solFotos.length;
+  if(vagas<=0)return alert("Máximo de 2 imagens por solicitação.");
+  files.slice(0,vagas).forEach(f=>{
+    const im=new Image();
+    im.onload=()=>{
+      const k=Math.min(1,720/Math.max(im.width,im.height));
+      const c=document.createElement("canvas");
+      c.width=Math.round(im.width*k);
+      c.height=Math.round(im.height*k);
+      const x=c.getContext("2d");
+      x.fillStyle="#fff";
+      x.fillRect(0,0,c.width,c.height);
+      x.drawImage(im,0,0,c.width,c.height);
+      solFotos.push(c.toDataURL("image/jpeg",0.78));
+      renderSolFotosPrev();
+    };
+    im.src=URL.createObjectURL(f);
+  });
+}
+
+function rmSolFoto(idx){
+  solFotos=solFotos.filter((_,i)=>i!==idx);
+  renderSolFotosPrev();
+}
+
+function addSol(){
+  const cli=g("sc").trim();
+  const desc=g("sd").trim();
+  if(!cli||!desc)return alert("Preencha o nome do cliente e o que ele solicitou.");
+  const rawLink=(g("sl")||"").trim();
+  const link=rawLink&&!/^https?:\/\//i.test(rawLink)?"https://"+rawLink:rawLink;
+  const fotos=solFotos.slice(0,2);
+  put("sol",{
+    id:uid(),
+    data:hoje(),
+    cli,
+    empresa:(g("se")||"").trim(),
+    tel:(g("st")||"").trim(),
+    desc,
+    qtd:Math.max(1,+g("sq")||1),
+    detalhes:(g("so")||"").trim(),
+    link,
+    fotos,
+    foto:fotos[0]||"",
+    st:"fila"
+  });
+  solFotos=[];
+  nav();
+  V.sol();
+  toast("Solicitação adicionada à fila!");
+}
+
+function setSolSt(id, st){
+  const s=S.sol.find(x=>x.id===id);
+  if(!s)return;
+  s.st=st;
+  put("sol",s);
+  nav();
+  V.sol();
+}
+
+function lancarSolParaOrc(id){
+  const s=S.sol.find(x=>x.id===id);
+  if(!s)return;
+  const partes=[s.detalhes,s.link?`Link: ${s.link}`:""].filter(Boolean).join(" · ");
+  const descCompleta=partes?`${s.desc} (${partes})`:s.desc;
+  const fotos=s.fotos&&s.fotos.length?s.fotos.slice(0,2):(s.foto?[s.foto]:[]);
+  CLI={c:s.cli,t:s.tel||"",emp:s.empresa||"",modoOpcoes:false,solId:s.id};
+  PR=[{
+    nome:descCompleta,
+    opcao:"",
+    itens:[{fil:"",peso:""}],
+    horas:"",
+    qtd:Math.max(1,+s.qtd||1),
+    extras:0,
+    mg:S.cfg.mg,
+    fotos,
+    projeto:null
+  }];
+  editId=null;
+  tab="orc";
+  nav();
+  V.orc();
+  scrollTo(0,0);
+}
+
+V.sol=()=>{
+  const nFila=S.sol.filter(x=>(x.st||"fila")==="fila").length;
+  const nOrc=S.sol.filter(x=>x.st==="orcado").length;
+  const nFeito=S.sol.filter(x=>x.st==="feito").length;
+  const nNao=S.sol.filter(x=>x.st==="nao_quis").length;
+  const lista=S.sol.filter(x=>fsol==="all"||(x.st||"fila")===fsol);
+
+  $("v").innerHTML=`
+    <div class="card">
+      <h2>Nova solicitação do cliente</h2>
+      <p class="mu">Anote aqui o que a pessoa pediu no WhatsApp para não esquecer e puxar direto para o orçamento.</p>
+      <div class="grid">
+        <div><label>Cliente</label><input id="sc" placeholder="Ex: Britto Junior"></div>
+        <div><label>Empresa / Ocasião (opcional)</label><input id="se" placeholder="Ex: Academia Espaço Fitness"></div>
+        <div><label>WhatsApp (DDD+número)</label><input id="st" inputmode="tel" placeholder="Ex: 84999999999"></div>
+        <div><label>Quantidade estimada</label><input id="sq" type="number" min="1" value="1"></div>
+      </div>
+      <div class="grid" style="margin-top:10px">
+        <div style="grid-column:span 2"><label>O que a pessoa solicitou</label><textarea id="sd" rows="2" placeholder="Ex: Chaveiros modelo anilha 25kg personalizados em relevo (preto e branco)"></textarea></div>
+        <div><label>Cor / acabamento / observação</label><input id="so" placeholder="Ex: Quer ver com e sem argola"></div>
+      </div>
+      <div class="grid" style="margin-top:10px">
+        <div><label>Link do modelo (MakerWorld, Printables, etc.)</label><input id="sl" type="url" placeholder="https://makerworld.com/..."></div>
+        <div>
+          <label>Imagens de referência (até 2)</label>
+          <input id="solFotoInp" type="file" accept="image/*" multiple onchange="solFotoUp(event)">
+          <div id="solFotoPrev" class="thumbs"></div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="addSol()">Salvar na fila de solicitações</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin:0 0 10px">
+      <button class="chip ${fsol==="fila"?"on":""}" onclick="fsol='fila';V.sol()">Na fila (${nFila})</button>
+      <button class="chip ${fsol==="orcado"?"on":""}" onclick="fsol='orcado';V.sol()">No orçamento (${nOrc})</button>
+      <button class="chip ${fsol==="feito"?"on":""}" onclick="fsol='feito';V.sol()">Feito (${nFeito})</button>
+      <button class="chip ${fsol==="nao_quis"?"on":""}" onclick="fsol='nao_quis';V.sol()">Não quis (${nNao})</button>
+      <button class="chip ${fsol==="all"?"on":""}" onclick="fsol='all';V.sol()">Todas (${S.sol.length})</button>
+    </div>
+
+    <div class="card">
+      <h2>Fila de solicitações (${lista.length})</h2>
+      ${lista.length?lista.map((s,idx)=>{
+        const stAtual=s.st||"fila";
+        const tagCls=stAtual==="feito"?"ok":stAtual==="nao_quis"?"er":stAtual==="orcado"?"wn":"";
+        const imgs=s.fotos&&s.fotos.length?s.fotos:(s.foto?[s.foto]:[]);
+        return `<div class="item">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+            <div>
+              <b>${idx+1}º · ${esc(s.cli)}</b>${s.empresa?` <span class="mu">(${esc(s.empresa)})</span>`:""}
+              <span class="tag ${tagCls}">${SOL_ST[stAtual]||stAtual}</span>
+            </div>
+            <span class="mu">${fd(s.data)}${s.tel?` · ${esc(s.tel)}`:""}</span>
+          </div>
+          <div style="margin-top:4px"><b>${s.qtd||1}x</b> · ${esc(s.desc)}</div>
+          ${s.detalhes?`<div class="mu">Obs.: ${esc(s.detalhes)}</div>`:""}
+          ${s.link?`<div class="mu" style="margin-top:4px">🔗 <a href="${esc(s.link)}" target="_blank" rel="noopener" style="color:var(--ac)">${esc(s.link)}</a></div>`:""}
+          ${imgs.length?`<div class="thumbs">${imgs.map((src,ii)=>`<div class="thumb-box"><img src="${esc(src)}" alt="" onclick="verImagem(this.src,'Referência ${ii+1} · ${esc(s.cli)}')"></div>`).join("")}</div>`:""}
+          <div class="row">
+            <button class="btn m" onclick="lancarSolParaOrc('${s.id}')">➜ Lançar p/ Orçamento</button>
+            ${s.link?`<a class="btn s m" href="${esc(s.link)}" target="_blank" rel="noopener">Abrir link</a>`:""}
+            ${stAtual!=="feito"?`<button class="btn s m" onclick="setSolSt('${s.id}','feito')">✔ Feito</button>`:""}
+            ${stAtual!=="nao_quis"?`<button class="btn s m" onclick="setSolSt('${s.id}','nao_quis')">✕ Não quis</button>`:""}
+            ${stAtual!=="fila"?`<button class="btn s m" onclick="setSolSt('${s.id}','fila')">Voltar p/ fila</button>`:""}
+            <button class="btn d m" onclick="del('sol','${s.id}')">Excluir</button>
+          </div>
+        </div>`;
+      }).join(""):`<span class="mu">Nenhuma solicitação neste filtro.</span>`}
+    </div>
+  `;
+  renderSolFotosPrev();
 };
 
 function calcSimData(){
@@ -464,7 +646,7 @@ V.calc=()=>{
 };
 
 function exp(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="formae3d-backup-"+hoje()+".json";a.click()}
-function imp(e){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);COLS.forEach(k=>(d[k]||[]).forEach(o=>put(k,o)));if(d.cfg){S.cfg={...S.cfg,...d.cfg};putCfg()}head();go("dash");alert("Backup restaurado com sucesso.")}catch(x){alert("Arquivo inválido")}};r.readAsText(e.target.files[0])}
+function imp(e){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);COLS.forEach(k=>(d[k]||[]).forEach(o=>put(k,o)));if(d.cfg){S.cfg={...S.cfg,...d.cfg};putCfg()}head();nav();go("dash");alert("Backup restaurado com sucesso.")}catch(x){alert("Arquivo inválido")}};r.readAsText(e.target.files[0])}
 
 V.fil=()=>{const tot=S.fil.reduce((a,f)=>a+f.rest*cpg(f),0);
 $("v").innerHTML=`<div class="card"><h2>Novo filamento</h2><div class="grid"><div><label>Marca</label><input id="fm" placeholder="Ex: Bambu Lab / Volt3D"></div><div><label>Tipo</label><select id="ft"><option>PLA</option><option>PETG</option><option>ABS</option><option>TPU</option><option>ASA</option><option>Outro</option></select></div><div><label>Cor</label><input id="fc"></div><div><label>Preço do rolo (R$)</label><input id="fp" type="number" step="0.01"></div><div><label>Peso do rolo (g)</label><input id="fr" type="number" value="1000"></div><div><label>Qtd de rolos</label><input id="fq" type="number" value="1"></div></div><div class="row"><button class="btn" onclick="addFil()">Adicionar ao estoque</button></div></div>
@@ -472,7 +654,7 @@ $("v").innerHTML=`<div class="card"><h2>Novo filamento</h2><div class="grid"><di
 function addFil(){const n=+g("fq")||1,r=+g("fr"),p=+g("fp");if(!g("fm")||!r||!p)return alert("Informe marca, preço e peso.");put("fil",{id:uid(),marca:g("fm"),tipo:g("ft"),cor:g("fc"),preco:p,rolo:r,n,rest:r*n});V.fil()}
 function addRolo(i){const f=F(i);f.rest+=f.rolo;f.n=(f.n||1)+1;put("fil",f);V.fil()}
 function ajuste(i){const f=F(i),v=prompt("Gramas restantes:",Math.round(f.rest));if(v!==null&&!isNaN(v)){f.rest=+v;put("fil",f);V.fil()}}
-function del(k,i){if(confirm("Excluir?")){rm(k,i);V[tab]()}}
+function del(k,i){if(confirm("Excluir?")){rm(k,i);nav();V[tab]()}}
 
 const fopt=sel=>`<option value="">Escolha o filamento…</option>`+S.fil.map(f=>`<option value="${f.id}"${f.id===sel?" selected":""}>${esc(fnome(f))} (${Math.round(f.rest)}g)</option>`).join("");
 function st(i,s){const o=S.orc.find(x=>x.id===i);o.st=s;put("orc",o);V.orc()}
@@ -735,6 +917,7 @@ function toggleModoOpcoes(checked){
 
 V.orc=()=>{
 $("v").innerHTML=`<div class="card"><h2 id="oh2">Novo orçamento</h2>
+${CLI.solId?`<div class="card-sub" style="margin:0 0 10px"><span class="tag wn">Vinculado a solicitação</span> <span class="mu">Ao salvar, a solicitação será marcada como "No orçamento".</span></div>`:""}
 <div class="grid">
   <div><label>Cliente</label><input id="oc" list="cl" oninput="CLI.c=this.value"><datalist id="cl">${S.cli.map(c=>`<option value="${esc(c.nome)}">`).join("")}</datalist></div>
   <div><label>Empresa / Projeto (opcional)</label><input id="oemp" placeholder="Ex: Academia Espaço Fitness" oninput="CLI.emp=this.value"></div>
@@ -744,7 +927,7 @@ $("v").innerHTML=`<div class="card"><h2 id="oh2">Novo orçamento</h2>
 <div id="prods"></div>
 <div class="row"><button class="btn s m" onclick="PR.push(np());renderProds();pv()">${CLI.modoOpcoes?"+ Adicionar opção":"+ Adicionar produto"}</button></div>
 <div class="sum" id="pv"></div>
-<div class="row"><button class="btn" onclick="saveOrc(0)">${editId?"Salvar alterações":"Salvar"}</button><button class="btn w" onclick="saveOrc(1)">Salvar e enviar no WhatsApp</button>${editId?`<button class="btn s" onclick="go('orc')">Cancelar edição</button>`:""}</div></div>
+<div class="row"><button class="btn" onclick="saveOrc(0)">${editId?"Salvar alterações":"Salvar"}</button><button class="btn w" onclick="saveOrc(1)">Salvar e enviar no WhatsApp</button>${editId||CLI.solId?`<button class="btn s" onclick="CLI.solId=null;go('orc')">Cancelar</button>`:""}</div></div>
 
 <div class="card"><h2>Orçamentos</h2>${S.orc.slice().sort((a,b)=>b.id.localeCompare(a.id)).map(o=>`<div class="item">
   <b>${o.num?"#"+o.num+" · ":""}${esc(o.cli)}</b>${o.empresa?` <span class="mu">(${esc(o.empresa)})</span>`:""} <span class="tag ${o.st==="aprovado"?"ok":o.st==="recusado"?"er":""}">${o.st}</span>${o.modoOpcoes?` <span class="tag wn">Com opções</span>`:""}
@@ -805,17 +988,21 @@ function saveOrc(send){
   if(!cl){put("cli",{id:uid(),nome:o.cli,tel:o.tel})}
   else if(o.tel&&cl.tel!==o.tel){cl.tel=o.tel;put("cli",cl)}
   put("orc",o);
+  if(CLI.solId){
+    const solObj=S.sol.find(x=>x.id===CLI.solId);
+    if(solObj){solObj.st="orcado";put("sol",solObj)}
+  }
   if(send){
     if(pronto(o))wa(o.tel,msgOrc(o));
     else alert("Orçamento salvo, mas ainda sem valor. Informe filamento e horas (em Editar) para calcular e enviar.");
   }
-  PR=[np()];editId=null;CLI={c:"",t:"",emp:"",modoOpcoes:false};V.orc();
+  PR=[np()];editId=null;CLI={c:"",t:"",emp:"",modoOpcoes:false,solId:null};nav();V.orc();
 }
 
 function editOrc(i){
   const o=S.orc.find(x=>x.id===i);
   editId=i;
-  CLI={c:o.cli,t:o.tel||"",emp:o.empresa||"",modoOpcoes:!!o.modoOpcoes};
+  CLI={c:o.cli,t:o.tel||"",emp:o.empresa||"",modoOpcoes:!!o.modoOpcoes,solId:null};
   PR=prodsOf(o).map(p=>({
     nome:p.nome,
     opcao:p.opcao||"",
