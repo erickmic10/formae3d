@@ -105,7 +105,7 @@ input[type="checkbox"],input[type="radio"]{width:16px;height:16px;margin:0;accen
 .proj-chip{display:inline-flex;align-items:center;gap:6px;background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:5px 10px;font-size:12.5px;margin-top:6px}
 
 .bar{height:7px;background:var(--sf2);border:1px solid var(--bd);border-radius:999px;overflow:hidden;margin-top:6px}
-.bar i{display:block;height:100%;background:var(--ok);border-radius:999px}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .2s ease}
 .tot{font-size:21px;font-weight:700;color:var(--ac)}
 .sum{background:var(--sf2);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:12px 0}
 .sum div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
@@ -115,6 +115,27 @@ input[type="checkbox"],input[type="radio"]{width:16px;height:16px;margin:0;accen
 .chart-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mu);margin-top:8px}
 .chart-leg span{display:inline-flex;align-items:center;gap:6px}
 .chart-leg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.prog-box{background:var(--sf2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-top:8px}
+
+/* Extrato térmico 58mm */
+.thermal-preview{
+  width:230px;max-width:100%;margin:10px auto;background:#ffffff;color:#111111;
+  border:1px dashed #999;border-radius:6px;padding:10px 8px;
+  font-family:"Courier New",Courier,monospace;font-size:11.5px;line-height:1.35;
+  white-space:pre-wrap;word-break:break-word
+}
+@media print{
+  @page{size:58mm auto;margin:2mm}
+  body *{visibility:hidden}
+  .thermal-print-root,.thermal-print-root *{visibility:visible}
+  .thermal-print-root{
+    position:fixed;inset:0;background:#fff;z-index:99999;
+    display:flex;justify-content:center;align-items:flex-start;padding:0
+  }
+  .thermal-modal-box{border:0;box-shadow:none;padding:0;margin:0;width:100%;max-width:54mm}
+  .thermal-preview{width:100%;max-width:54mm;margin:0;padding:0;border:0;border-radius:0;font-size:11px;line-height:1.3;color:#000;background:#fff}
+  .no-print{display:none!important}
+}
 </style></head><body>
 <div class="topbar">
   <header>
@@ -141,6 +162,14 @@ input[type="checkbox"],input[type="radio"]{width:16px;height:16px;margin:0;accen
 const SUPABASE_URL = "https://uondvxvghiweiuruqmwt.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_U0rZLXCqWPKQ3V2U6CpoYA_hXcyWDr_";
 const STORAGE_BUCKET = "formae3d-projetos";
+
+/* Impede alteração acidental de campos numéricos ao rolar a página */
+document.addEventListener("wheel", e => {
+  const el = document.activeElement;
+  if (el && el.tagName === "INPUT" && el.type === "number") {
+    el.blur();
+  }
+}, { passive: true });
 
 const TABS=[
   ["dash","Painel"],
@@ -180,8 +209,113 @@ const hoje=()=>new Date().toISOString().slice(0,10), fd=d=>(d||"").split("-").re
 const g=i=>$(i).value, F=f=>S.fil.find(x=>x.id===f), cpg=f=>f?f.preco/f.rolo:0;
 const horaCusto=()=>S.cfg.kwh*S.cfg.w/1000+S.cfg.maq;
 const its=o=>o.itens||[{fil:o.fil,peso:o.peso}];
-const prodsOf=o=>o.prods||[{nome:o.item,opcao:"",itens:its(o),horas:o.horas,qtd:o.qtd,embalagem:0,extras:o.extras,mg:o.mg,usaTaxas:false,arred:false,arredModo:"ceil1",fotos:[],projeto:null,catDescs:[]}];
+const prodsOf=o=>o.prods||[{nome:o.item,opcao:"",itens:its(o),horas:o.horas,qtd:o.qtd,plateUnica:false,coresResumo:"",embalagem:0,extras:o.extras,mg:o.mg,usaTaxas:false,arred:false,arredModo:"ceil1",fotos:[],projeto:null,catDescs:[]}];
 const pronto=o=>o.total>0&&prodsOf(o).every(p=>p.itens.some(i=>i.fil));
+
+function coresDoProduto(p){
+  const lista=(p.itens||[])
+    .filter(i=>i.fil)
+    .map(i=>{
+      const f=F(i.fil);
+      const nomeCor=f?(`${f.cor||f.tipo} (${f.tipo})`.trim()):"Filamento";
+      const gTot=p.plateUnica?(+i.peso||0):(+i.peso||0)*Math.max(1,+p.qtd||1);
+      return `${nomeCor}${gTot>0?` · ${Math.round(gTot*10)/10}g`:""}`;
+    });
+  const base=lista.join(", ");
+  const extraCor=(p.coresResumo||"").trim();
+  if(base&&extraCor)return `${base} — ${extraCor}`;
+  return base||extraCor;
+}
+
+function coresDoPedido(v){
+  if(v.coresResumo)return v.coresResumo;
+  const orig=S.orc.find(x=>x.id===v.orc);
+  if(!orig)return "";
+  const partes=prodsOf(orig).map(p=>coresDoProduto(p)).filter(Boolean);
+  return [...new Set(partes)].join(" | ");
+}
+
+function montarTextoExtrato58(pedidoObj, orcObj=null){
+  const sep="--------------------------------";
+  const line="================================";
+  const now=new Date();
+  const horaStr=now.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  const linhas=[
+    nm().toUpperCase(),
+    ...(S.cfg.wa?[`WA: ${S.cfg.wa}`]:[]),
+    `Emissao: ${fd(hoje())} ${horaStr}`,
+    line,
+    `PEDIDO APROVADO${pedidoObj.num?" #"+pedidoObj.num:""}`,
+    `Cliente: ${pedidoObj.cli||"-"}`,
+    ...(pedidoObj.empresa?[`Empresa: ${pedidoObj.empresa}`]:[]),
+    ...(pedidoObj.tel?[`Tel: ${pedidoObj.tel}`]:[]),
+    ...(pedidoObj.previsao?[`Prev. entrega: ${fd(pedidoObj.previsao)}`]
+      :(orcObj&&horasDoOrc(orcObj)>0?[`Est. impressao: ~${horasDoOrc(orcObj).toFixed(1)}h`]:[])),
+    sep
+  ];
+
+  const ps=orcObj?prodsOf(orcObj):null;
+  if(ps&&ps.length){
+    ps.forEach((p,idx)=>{
+      const sub=calcP(p);
+      const q=Math.max(1,+p.qtd||1);
+      const unit=sub.total/q;
+      const titulo=orcObj.modoOpcoes?`Opc ${idx+1}: ${p.opcao||p.nome}`:(p.nome||`Item ${idx+1}`);
+      const coresP=coresDoProduto(p);
+      linhas.push(`${titulo}`);
+      linhas.push(`Qtd: ${q} x ${R(unit)} = ${R(sub.total)}`);
+      if(coresP)linhas.push(`Cores: ${coresP}`);
+      linhas.push(sep);
+    });
+  }else{
+    linhas.push(`Item: ${pedidoObj.item||"-"}`);
+    linhas.push(`Qtd total: ${Math.max(1,+pedidoObj.qtd||1)}`);
+    const cPed=coresDoPedido(pedidoObj);
+    if(cPed)linhas.push(`Cores: ${cPed}`);
+    linhas.push(sep);
+  }
+
+  linhas.push(`TOTAL: ${R(pedidoObj.total)}`);
+  linhas.push(`Status: ${pedidoObj.pago?`PAGO (${pedidoObj.pg||"Pix"})`:"PENDENTE"}`);
+  linhas.push(line);
+  if(sloganCfg())linhas.push(sloganCfg());
+  linhas.push("Obrigado pela preferencia!");
+  return linhas.join("\n");
+}
+
+function abrirExtrato58(pedidoId){
+  const v=S.ven.find(x=>x.id===pedidoId||x.orc===pedidoId);
+  if(!v)return alert("Pedido não encontrado para gerar extrato.");
+  const orig=S.orc.find(x=>x.id===v.orc)||null;
+  const texto=montarTextoExtrato58(v,orig);
+
+  const bg=document.createElement("div");
+  bg.className="modal-bg thermal-print-root";
+  bg.innerHTML=`<div class="card thermal-modal-box" style="max-width:340px;width:100%;margin:0">
+    <div class="row no-print" style="margin:0 0 8px;justify-content:space-between">
+      <b>Extrato 58mm</b>
+      <button type="button" class="btn s m" id="clsExt">Fechar</button>
+    </div>
+    <div class="mu no-print" style="margin-bottom:6px">Pronto para bobina térmica de 58 mm.</div>
+    <div class="thermal-preview" id="extTexto">${esc(texto)}</div>
+    <div class="row no-print" style="margin-top:10px">
+      <button type="button" class="btn" id="btnPrintExt">🖨️ Imprimir (58mm)</button>
+      <button type="button" class="btn s" id="btnCopyExt">Copiar texto</button>
+    </div>
+  </div>`;
+  document.body.appendChild(bg);
+  bg.querySelector("#clsExt").onclick=()=>bg.remove();
+  bg.querySelector("#btnPrintExt").onclick=()=>window.print();
+  bg.querySelector("#btnCopyExt").onclick=()=>{
+    try{navigator.clipboard.writeText(texto)}catch(e){
+      const ta=document.createElement("textarea");
+      ta.value=texto;document.body.appendChild(ta);ta.select();
+      document.execCommand("copy");ta.remove();
+    }
+    toast("Extrato 58mm copiado");
+  };
+  bg.onclick=ev=>{if(ev.target===bg)bg.remove()};
+}
 
 function extrasPctCfg(){
   return (Math.max(0,+S.cfg.falhasPct||0)+Math.max(0,+S.cfg.desperdicioPct||0)+Math.max(0,+S.cfg.operacionalPct||0))/100;
@@ -304,12 +438,18 @@ window.addEventListener("resize",()=>{
   if(!isMobile())closeMobileMenu();
 });
 
+function horasProduto(p){
+  const q=Math.max(1,+p.qtd||1);
+  const h=+p.horas||0;
+  return p.plateUnica?h:h*q;
+}
+
 function horasDoOrc(o){
   const ps=prodsOf(o);
   if(o.modoOpcoes&&ps.length){
-    return Math.max(...ps.map(p=>(+p.horas||0)*(+p.qtd||1)));
+    return Math.max(...ps.map(p=>horasProduto(p)));
   }
-  return ps.reduce((acc,p)=>acc+(+p.horas||0)*(+p.qtd||1),0);
+  return ps.reduce((acc,p)=>acc+horasProduto(p),0);
 }
 
 function cargaComMargem(horasImpressao, margemProj){
@@ -537,12 +677,18 @@ V.dash=()=>{
         <h2>Fila de pedidos aprovados (${filaAprovados.length})</h2>
         ${filaAprovados.length?filaAprovados.map((v,idx)=>{
           const s=v.sp||"fila";
+          const qtdMeta=Math.max(1,+v.qtd||1);
+          const feitas=Math.min(qtdMeta,Math.max(0,+v.pecasFeitas||0));
+          const coresTxt=coresDoPedido(v);
           return `<div class="item">
             <b>${idx+1}º · ${v.num?"#"+v.num+" · ":""}${esc(v.cli)}</b> <span class="tag ${s==="imp"?"wn":""}">${SP[s]}</span>${v.previsao?` <span class="tag">Prev. ${fd(v.previsao)}</span>`:""}
             <div class="mu">${esc(v.item)}</div>
+            ${coresTxt?`<div class="mu">🎨 <b>Cores:</b> ${esc(coresTxt)}</div>`:""}
+            ${s==="imp"?`<div class="mu">🧩 Fabricadas: <b>${feitas} / ${qtdMeta}</b></div>`:""}
             <div class="row" style="margin-top:6px">
               ${s==="fila"?`<button class="btn m" onclick="setSp('${v.id}','imp')">▶ Iniciar impressão</button>`:""}
-              ${s==="imp"?`<button class="btn m" onclick="setSp('${v.id}','ent')">✔ Entregue</button>`:""}
+              ${s==="imp"?`<button class="btn s m" onclick="stepPecas('${v.id}',1)">+1 peça</button><button class="btn m" onclick="setSp('${v.id}','ent')">✔ Entregue</button>`:""}
+              <button type="button" class="btn s m" onclick="abrirExtrato58('${v.id}')">🧾 Extrato 58mm</button>
             </div>
           </div>`;
         }).join(""):`<span class="mu">Nenhum pedido aprovado na fila no momento.</span>`}
@@ -809,6 +955,8 @@ function lancarSolParaOrc(id){
     itens:[{fil:"",peso:""}],
     horas:"",
     qtd:Math.max(1,+s.qtd||1),
+    plateUnica:false,
+    coresResumo:"",
     embalagem:+(S.cfg.embalagemPadrao||0),
     extras:0,
     mg:S.cfg.mg,
@@ -981,6 +1129,8 @@ function jogarSimParaOrc(){
     itens:d.fSel&&d.peso>0?[{fil:d.fSel.id,peso:d.peso}]:[{fil:"",peso:d.peso||""}],
     horas:d.horas||"",
     qtd:d.qtd,
+    plateUnica:false,
+    coresResumo:"",
     embalagem:d.embUnit,
     extras:d.extras,
     mg:d.mgAtual,
@@ -1187,10 +1337,75 @@ function cfotoUp(e){const f=e.target.files[0];if(!f)return;const im=new Image();
 function shareCat(){const u=S.cfg.catUrl||(location.origin+"/catalogo.html");wa("","Olá! Veja o catálogo da "+nm()+": "+u)}
 
 V.ven=()=>{const l=S.ven.filter(v=>fsp==="all"||(v.sp||"fila")===fsp),t=l.reduce((a,v)=>a+v.total,0);
-$("v").innerHTML=`<div class="row" style="margin:0 0 10px">${[["all","Todos"],["fila","Na fila"],["imp","Imprimindo"],["ent","Entregue"]].map(a=>`<button class="chip ${fsp===a[0]?"on":""}" onclick="fsp='${a[0]}';V.ven()">${a[1]}</button>`).join("")}</div><div class="card"><h2>Pedidos <span class="mu">· total ${R(t)}</span></h2>${l.slice().reverse().map(v=>{const s=v.sp||"fila";return `<div class="item"><b>${v.num?"#"+v.num+" · ":""}${esc(v.cli)}</b> <span class="tag ${s==="ent"?"ok":s==="imp"?"wn":""}">${SP[s]}</span> <span class="tag ${v.pago?"ok":"er"}">${v.pago?"Pago "+esc(v.pg):"Pendente"}</span>${v.previsao?`<span class="tag">Entrega prev.: ${fd(v.previsao)}</span>`:""}<div class="mu">${fd(v.data)} · ${esc(v.item)}${v.horasTotais?` · ~${(+v.horasTotais).toFixed(1)}h impressão`:""}${typeof v.margemUsada==="number"&&v.margemUsada>0?` (+${v.margemUsada}h margem)`:""}</div><div>${R(v.total)} <span class="mu">· lucro ${R(v.total-v.custo)}</span></div><div class="row">${s==="fila"?`<button class="btn m" onclick="setSp('${v.id}','imp')">▶ Iniciar impressão</button>`:""}${s==="imp"?`<button class="btn m" onclick="setSp('${v.id}','ent')">✔ Marcar entregue</button><button class="btn s m" onclick="setSp('${v.id}','fila')">Voltar à fila</button>`:""}<button class="btn w m" onclick="avisa('${v.id}')">Avisar cliente</button>${v.pago?"":`<button class="btn s m" onclick="pagar('${v.id}')">Marcar pago</button><button class="btn w m" onclick="cobrar('${v.id}')">Cobrar</button>`}<button class="btn d m" onclick="del('ven','${v.id}')">Excluir</button></div></div>`}).join("")||'<span class="mu">Nenhum pedido neste filtro. Aprove um orçamento para gerar pedidos.</span>'}</div>`};
+$("v").innerHTML=`<div class="row" style="margin:0 0 10px">${[["all","Todos"],["fila","Na fila"],["imp","Imprimindo"],["ent","Entregue"]].map(a=>`<button class="chip ${fsp===a[0]?"on":""}" onclick="fsp='${a[0]}';V.ven()">${a[1]}</button>`).join("")}</div><div class="card"><h2>Pedidos <span class="mu">· total ${R(t)}</span></h2>${l.slice().reverse().map(v=>{
+  const s=v.sp||"fila";
+  const qtdMeta=Math.max(1,+v.qtd||1);
+  const feitas=Math.min(qtdMeta,Math.max(0,+v.pecasFeitas||0));
+  const pct=Math.min(100,Math.round((feitas/qtdMeta)*100));
+  const coresTxt=coresDoPedido(v);
+  return `<div class="item">
+    <b>${v.num?"#"+v.num+" · ":""}${esc(v.cli)}</b> <span class="tag ${s==="ent"?"ok":s==="imp"?"wn":""}">${SP[s]}</span> <span class="tag ${v.pago?"ok":"er"}">${v.pago?"Pago "+esc(v.pg):"Pendente"}</span>${v.previsao?`<span class="tag">Entrega prev.: ${fd(v.previsao)}</span>`:""}
+    <div class="mu">${fd(v.data)} · ${esc(v.item)} · <b>Qtd: ${qtdMeta}</b>${v.horasTotais?` · ~${(+v.horasTotais).toFixed(1)}h impressão`:""}${typeof v.margemUsada==="number"&&v.margemUsada>0?` (+${v.margemUsada}h margem)`:""}</div>
+    ${coresTxt?`<div class="mu" style="margin-top:3px">🎨 <b>Cores do projeto:</b> ${esc(coresTxt)}</div>`:""}
+    ${s==="imp"||feitas>0?`
+      <div class="prog-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <span>🧩 Peças fabricadas: <b>${feitas} de ${qtdMeta}</b> (${pct}%)</span>
+          ${s==="imp"?`<div class="row" style="margin:0">
+            <button type="button" class="btn s m" onclick="stepPecas('${v.id}',-1)">−1</button>
+            <button type="button" class="btn s m" onclick="stepPecas('${v.id}',1)">+1</button>
+            <button type="button" class="btn s m" onclick="stepPecas('${v.id}',5)">+5</button>
+            <input type="number" min="0" max="${qtdMeta}" value="${feitas}" style="width:74px;padding:5px 8px" onchange="setPecasExatas('${v.id}',this.value)">
+          </div>`:""}
+        </div>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+      </div>`:""}
+    <div style="margin-top:6px">${R(v.total)} <span class="mu">· lucro ${R(v.total-v.custo)}</span></div>
+    <div class="row">
+      ${s==="fila"?`<button class="btn m" onclick="setSp('${v.id}','imp')">▶ Iniciar impressão</button>`:""}
+      ${s==="imp"?`<button class="btn m" onclick="setSp('${v.id}','ent')">✔ Marcar entregue</button><button class="btn s m" onclick="setSp('${v.id}','fila')">Voltar à fila</button>`:""}
+      <button type="button" class="btn s m" onclick="abrirExtrato58('${v.id}')">🧾 Extrato 58mm</button>
+      <button class="btn w m" onclick="avisa('${v.id}')">Avisar cliente</button>
+      ${v.pago?"":`<button class="btn s m" onclick="pagar('${v.id}')">Marcar pago</button><button class="btn w m" onclick="cobrar('${v.id}')">Cobrar</button>`}
+      <button class="btn d m" onclick="del('ven','${v.id}')">Excluir</button>
+    </div>
+  </div>`
+}).join("")||'<span class="mu">Nenhum pedido neste filtro. Aprove um orçamento para gerar pedidos.</span>'}</div>`};
+
 const gv=i=>S.ven.find(x=>x.id===i);
-function setSp(i,s){const v=gv(i);v.sp=s;if(s==="ent")v.dataEnt=hoje();put("ven",v);nav();V.ven();if(confirm("Avisar o cliente pelo WhatsApp?"))avisa(i)}
-function avisa(i){const v=gv(i),s=v.sp||"fila",prevTxt=v.previsao&&s!=="ent"?` Previsão de entrega: *${fd(v.previsao)}*.`:"";const m={fila:"seu pedido entrou na fila de produção",imp:"seu pedido já está sendo impresso",ent:"seu pedido está pronto/entregue"};wa(v.tel,`Olá, *${v.cli}*! Tudo bem? 👋\n\nAqui é da *${nm()}*: ${m[s]} (*${v.item}*).${prevTxt}${assinaturaWa()}`)}
+function setSp(i,s){
+  const v=gv(i);
+  if(!v)return;
+  v.sp=s;
+  if(s==="ent"){
+    v.dataEnt=hoje();
+    v.pecasFeitas=Math.max(1,+v.qtd||1);
+  }
+  put("ven",v);nav();V.ven();
+  if(confirm("Avisar o cliente pelo WhatsApp?"))avisa(i);
+}
+function stepPecas(i,delta){
+  const v=gv(i);
+  if(!v)return;
+  const maxQ=Math.max(1,+v.qtd||1);
+  const cur=+v.pecasFeitas||0;
+  v.pecasFeitas=Math.min(maxQ,Math.max(0,cur+delta));
+  put("ven",v);V.ven();
+}
+function setPecasExatas(i,val){
+  const v=gv(i);
+  if(!v)return;
+  const maxQ=Math.max(1,+v.qtd||1);
+  v.pecasFeitas=Math.min(maxQ,Math.max(0,Math.round(+val||0)));
+  put("ven",v);V.ven();
+}
+function avisa(i){
+  const v=gv(i),s=v.sp||"fila",prevTxt=v.previsao&&s!=="ent"?` Previsão de entrega: *${fd(v.previsao)}*.`:"";
+  const coresTxt=coresDoPedido(v);
+  const coresLinha=coresTxt?`\n🎨 *Cores:* ${coresTxt}`:"";
+  const m={fila:"seu pedido entrou na fila de produção",imp:"seu pedido já está sendo impresso",ent:"seu pedido está pronto/entregue"};
+  wa(v.tel,`Olá, *${v.cli}*! Tudo bem? 👋\n\nAqui é da *${nm()}*: ${m[s]} (*${v.item}* · Qtd: ${v.qtd||1}).${coresLinha}${prevTxt}${assinaturaWa()}`);
+}
 function cobrar(i){const v=gv(i);wa(v.tel,`Olá, *${v.cli}*! Tudo bem? 👋\n\nPassando apenas para lembrar do pagamento de *${R(v.total)}* referente a *${v.item}*.${assinaturaWa()}`)}
 function pagar(i){const f=prompt("Forma de pagamento (Pix, cartão, dinheiro):","Pix");if(f===null)return;const v=gv(i);v.pago=true;v.pg=f;put("ven",v);V.ven()}
 
@@ -1290,13 +1505,15 @@ function saveCfg(){
 }
 function logo(e){const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,300/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);S.cfg.logo=c.toDataURL("image/jpeg",0.85);putCfg();head();V.cfg()};im.src=URL.createObjectURL(f)}
 
-function np(){return{nome:"",opcao:"",itens:[{fil:"",peso:""}],horas:"",qtd:1,embalagem:+(S.cfg.embalagemPadrao||0),extras:0,mg:S.cfg.mg,usaTaxas:false,arred:false,arredModo:"ceil1",fotos:[],projeto:null,catDescs:[]}}
+function np(){return{nome:"",opcao:"",itens:[{fil:"",peso:""}],horas:"",qtd:1,plateUnica:false,coresResumo:"",embalagem:+(S.cfg.embalagemPadrao||0),extras:0,mg:S.cfg.mg,usaTaxas:false,arred:false,arredModo:"ceil1",fotos:[],projeto:null,catDescs:[]}}
 function clean(p){return{
   nome:p.nome||"",
   opcao:p.opcao||"",
   itens:p.itens.filter(r=>r.fil&&r.peso>0).map(r=>({fil:r.fil,peso:+r.peso})),
   horas:+p.horas||0,
-  qtd:+p.qtd||1,
+  qtd:Math.max(1,+p.qtd||1),
+  plateUnica:!!p.plateUnica,
+  coresResumo:(p.coresResumo||"").trim(),
   embalagem:Math.max(0,+p.embalagem||0),
   extras:+p.extras||0,
   mg:+p.mg||0,
@@ -1309,8 +1526,9 @@ function clean(p){return{
 }}
 function calcP(p){
   const q=Math.max(1,+p.qtd||1);
-  const mat=p.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)*q;
-  const maq=horaCusto()*(+p.horas||0)*q;
+  const mult=p.plateUnica?1:q;
+  const mat=p.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)*mult;
+  const maq=horaCusto()*(+p.horas||0)*mult;
   const emb=Math.max(0,+p.embalagem||0)*q;
   const extras=+p.extras||0;
   return calcBloco({
@@ -1336,7 +1554,8 @@ function aplicarDescontoCatNaQtd(prodIdx){
   if(!p||!p.catDescs||!p.catDescs.length)return;
   const q=Math.max(1,+p.qtd||1);
   const cl=clean({...p,qtd:q});
-  const baseCusto=(cl.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)+horaCusto()*cl.horas)*(1+extrasPctCfg())+cl.embalagem+(cl.extras/q);
+  const mult=cl.plateUnica?1:q;
+  const baseCusto=((cl.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0)*mult+horaCusto()*cl.horas*mult)*(1+extrasPctCfg())+cl.embalagem*q+cl.extras)/q;
   if(baseCusto<=0||typeof p.baseUnit!=="number"||p.baseUnit<=0)return;
   const {unit}=precoComDesconto(p.baseUnit,q,p.catDescs);
   let alvoRec=unit;
@@ -1426,18 +1645,31 @@ function renderProds(){
     const proj=p.projeto||null;
     const descs=normDescs(p.catDescs);
     const tituloCard=opMode?`Opção ${i+1}`:`Produto ${i+1}`;
+    const coresAuto=coresDoProduto(p);
     return `<div class="card-sub">
       <div class="row" style="margin:0;justify-content:space-between"><b>${tituloCard}</b>${PR.length>1?`<button class="btn d m" onclick="PR.splice(${i},1);renderProds();pv()">Remover</button>`:""}</div>
-      ${S.cat.length?`<label style="margin-top:8px">Do catálogo (opcional)</label><select onchange="usarCat(this.value,${i})"><option value="">— escolher —</option>${S.cat.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("")}</select>`:""}
+
+      <div class="grid" style="margin-top:8px">
+        <div style="flex:2">${S.cat.length?`<label>Do catálogo (opcional)</label><select onchange="usarCat(this.value,${i})"><option value="">— escolher —</option>${S.cat.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("")}</select>`:`<div></div>`}</div>
+        <div><label><b>Quantidade p/ cliente</b></label><input type="number" min="1" value="${p.qtd}" oninput="PR[${i}].qtd=this.value;aplicarDescontoCatNaQtd(${i});pv()"></div>
+      </div>
+
       ${descs.length?`<div class="row" style="margin-top:6px"><span class="mu">Tabela atacado:</span>${descs.map(d=>`<span class="tag ok">${esc(fmtRegraDesc(d,p.baseUnit||0))}</span>`).join("")}</div>`:""}
       ${opMode?`<div style="margin-top:8px"><label>Título da opção / acabamento</label><input value="${esc(p.opcao||"")}" placeholder="Ex: Completo (com argola e corrente metálica instalada)" oninput="PR[${i}].opcao=this.value"></div>`:""}
       <label style="margin-top:8px">${opMode&&i>0?"Descrição do produto (vazio = usa o mesmo da Opção 1)":"O que o cliente quer"}</label><textarea rows="2" placeholder="Ex: Chaveiro 3D modelo Anilha (25 KG) – Personalizado em relevo (Preto e Branco)" oninput="PR[${i}].nome=this.value">${esc(p.nome)}</textarea>
-      <label style="margin-top:8px">Filamentos por peça <span class="mu">(opcional, dá para completar depois)</span></label>
-      ${p.itens.map((r,j)=>`<div class="row" style="margin:6px 0"><div style="flex:2;min-width:150px"><select onchange="PR[${i}].itens[${j}].fil=this.value;pv()">${fopt(r.fil)}</select></div><div style="flex:1;min-width:100px"><input type="number" placeholder="g por peça" value="${r.peso}" oninput="PR[${i}].itens[${j}].peso=+this.value;pv()"></div>${p.itens.length>1?`<button class="btn d m" onclick="PR[${i}].itens.splice(${j},1);renderProds();pv()">✕</button>`:""}</div>`).join("")}
-      <button class="btn s m" onclick="PR[${i}].itens.push({fil:'',peso:''});renderProds()">+ outro filamento</button>
+
+      <label style="margin-top:8px">Filamentos / cores do projeto <span class="mu">(aparecem nas etapas seguintes)</span></label>
+      ${p.itens.map((r,j)=>`<div class="row" style="margin:6px 0"><div style="flex:2;min-width:150px"><select onchange="PR[${i}].itens[${j}].fil=this.value;renderProds();pv()">${fopt(r.fil)}</select></div><div style="flex:1;min-width:110px"><input type="number" placeholder="${p.plateUnica?"g total na plate":"g por peça"}" value="${r.peso}" oninput="PR[${i}].itens[${j}].peso=+this.value;pv()"></div>${p.itens.length>1?`<button class="btn d m" onclick="PR[${i}].itens.splice(${j},1);renderProds();pv()">✕</button>`:""}</div>`).join("")}
+      <div class="row" style="margin-top:4px">
+        <button type="button" class="btn s m" onclick="PR[${i}].itens.push({fil:'',peso:''});renderProds()">+ outro filamento/cor</button>
+        <div style="flex:1;min-width:180px"><input placeholder="Detalhe opcional de cor (ex: detalhe dourado)" value="${esc(p.coresResumo||"")}" oninput="PR[${i}].coresResumo=this.value;pv()"></div>
+      </div>
+      ${coresAuto?`<div class="mu" style="margin-top:4px">🎨 Cores identificadas: <b>${esc(coresAuto)}</b></div>`:""}
+
+      <label class="chk" style="margin:8px 0 4px"><input type="checkbox" ${p.plateUnica?"checked":""} onchange="PR[${i}].plateUnica=this.checked;renderProds();pv()"> Tempo e gramas informados já são do lote/plate inteira (não multiplicar por quantidade)</label>
+
       <div class="grid" style="margin-top:10px">
-        <div><label>Horas por peça</label><input type="number" step="0.1" value="${p.horas}" oninput="PR[${i}].horas=this.value;pv()"></div>
-        <div><label>Quantidade</label><input type="number" value="${p.qtd}" oninput="PR[${i}].qtd=this.value;aplicarDescontoCatNaQtd(${i});pv()"></div>
+        <div><label>${p.plateUnica?"Horas da plate inteira":"Horas por peça"}</label><input type="number" step="0.1" value="${p.horas}" oninput="PR[${i}].horas=this.value;pv()"></div>
         <div><label>Embalagem (R$/un)</label><input type="number" step="0.01" min="0" value="${p.embalagem??0}" oninput="PR[${i}].embalagem=this.value;pv()"></div>
         <div><label>Extras do lote (R$)</label><input type="number" step="0.01" value="${p.extras}" oninput="PR[${i}].extras=this.value;pv()"></div>
         <div><label>ROI / Margem (%)</label><input id="pmg${i}" type="number" step="0.1" value="${p.mg}" oninput="PR[${i}].mg=this.value;pv()"></div>
@@ -1485,7 +1717,7 @@ function pv(){
       const badgeDesc=ativa?` · desc. ≥${ativa.min}un aplicado`:"";
       if(e)e.textContent=`${R(c.total)} (${R(c.total/Math.max(1,cl.qtd))}/un${badgeDesc})`;
       const rotulo=cl.opcao||`Opção ${i+1}`;
-      return `<div><span><b>Opção ${i+1}:</b> ${esc(rotulo)} (${R(c.total/Math.max(1,cl.qtd))}/un)</span><b>${R(c.total)}</b></div>`;
+      return `<div><span><b>Opção ${i+1}:</b> ${esc(rotulo)} (${cl.qtd} un · ${R(c.total/Math.max(1,cl.qtd))}/un)</span><b>${R(c.total)}</b></div>`;
     }).join("");
     $("pv").innerHTML=`${linhas}<div class="mu" style="margin-top:6px">No modo de opções, o cliente escolhe uma das alternativas acima.</div>`;
     return;
@@ -1498,7 +1730,7 @@ function pv(){
     const e=$("sub"+i);
     const ativa=p.catDescs&&p.catDescs.length?precoComDesconto(p.baseUnit||0,cl.qtd,p.catDescs).regra:null;
     const badgeDesc=ativa?` · desc. ≥${ativa.min}un aplicado`:"";
-    if(e)e.textContent=`${R(c.total)} (${R(c.total/Math.max(1,cl.qtd))}/un${badgeDesc})`;
+    if(e)e.textContent=`${R(c.total)} (${cl.qtd} un · ${R(c.total/Math.max(1,cl.qtd))}/un${badgeDesc})`;
   });
   $("pv").innerHTML=`
     <div><span>Material</span><span>${R(t.mat)}</span></div>
@@ -1522,6 +1754,8 @@ function toggleModoOpcoes(checked){
       itens:base.itens.map(r=>({...r})),
       horas:base.horas,
       qtd:base.qtd,
+      plateUnica:!!base.plateUnica,
+      coresResumo:base.coresResumo||"",
       embalagem:base.embalagem??0,
       extras:0,
       mg:base.mg,
@@ -1551,23 +1785,27 @@ ${CLI.solId?`<div class="card-sub" style="margin:0 0 10px"><span class="tag wn">
 <div class="sum" id="pv"></div>
 <div class="row"><button class="btn" onclick="saveOrc(0)">${editId?"Salvar alterações":"Salvar"}</button><button class="btn w" onclick="saveOrc(1)">Salvar e enviar no WhatsApp</button>${editId||CLI.solId?`<button class="btn s" onclick="CLI.solId=null;go('orc')">Cancelar</button>`:""}</div></div>
 
-<div class="card"><h2>Orçamentos</h2>${S.orc.slice().sort((a,b)=>b.id.localeCompare(a.id)).map(o=>`<div class="item">
+<div class="card"><h2>Orçamentos</h2>${S.orc.slice().sort((a,b)=>b.id.localeCompare(a.id)).map(o=>{
+  const coresGerais=[...new Set(prodsOf(o).map(p=>coresDoProduto(p)).filter(Boolean))].join(" | ");
+  return `<div class="item">
   <b>${o.num?"#"+o.num+" · ":""}${esc(o.cli)}</b>${o.empresa?` <span class="mu">(${esc(o.empresa)})</span>`:""} <span class="tag ${o.st==="aprovado"?"ok":o.st==="recusado"?"er":""}">${o.st}</span>${o.modoOpcoes?` <span class="tag wn">Com opções</span>`:""}
   <div class="mu">${fd(o.data)}${horasDoOrc(o)>0?` · ~${horasDoOrc(o).toFixed(1)}h impressão`:""}</div>
+  ${coresGerais?`<div class="mu" style="margin-top:3px">🎨 <b>Cores:</b> ${esc(coresGerais)}</div>`:""}
   ${prodsOf(o).map((p,pi)=>{
     const fotos=p.fotos||[];
     const proj=p.projeto||null;
     const projJson=proj?encodeURIComponent(JSON.stringify(proj)):"";
     const sub=calcP(p);
     return `<div style="margin:6px 0">
-      <div class="mu">${o.modoOpcoes?`<b>Opção ${pi+1}:</b> ${esc(p.opcao||p.nome)} · <b>${R(sub.total)}</b> (${R(sub.total/Math.max(1,p.qtd))}/un)`:`• <b>${esc(p.nome)}</b> ×${p.qtd}`} ${p.itens.length?" · "+p.itens.map(i=>esc(fnome(F(i.fil)))+" "+i.peso+"g").join(" + "):""}${p.horas?` · ${p.horas}h/un`:""}${+p.embalagem>0?` · emb. ${R(p.embalagem)}/un`:""}</div>
+      <div class="mu">${o.modoOpcoes?`<b>Opção ${pi+1}:</b> ${esc(p.opcao||p.nome)} · <b>${p.qtd} un</b> · <b>${R(sub.total)}</b> (${R(sub.total/Math.max(1,p.qtd))}/un)`:`• <b>${esc(p.nome)}</b> ×${p.qtd}${p.plateUnica?` <span class="tag">Plate única</span>`:""}`} ${p.itens.length?" · "+p.itens.map(i=>esc(fnome(F(i.fil)))+" "+i.peso+"g").join(" + "):""}${p.horas?` · ${p.horas}h${p.plateUnica?"/plate":"/un"}`:""}${+p.embalagem>0?` · emb. ${R(p.embalagem)}/un`:""}</div>
       ${fotos.length?`<div class="thumbs">${fotos.map(src=>`<div class="thumb-box"><img src="${esc(src)}" alt="" onclick="verImagem(this.src,'${esc(p.nome||"Produto")}')"></div>`).join("")}</div>`:""}
       ${proj?`<div class="row" style="margin-top:6px"><button type="button" class="btn s m" onclick="baixarProjeto(JSON.parse(decodeURIComponent('${projJson}')))">⬇ Projeto: ${esc(proj.nome)}</button></div>`:""}
     </div>`;
   }).join("")}
   <div class="tot" style="font-size:17px;margin-top:6px">${pronto(o)?(o.modoOpcoes?`${prodsOf(o).length} opções a partir de ${R(Math.min(...prodsOf(o).map(p=>calcP(p).total)))}`:R(o.total)):'<span class="tag wn">A calcular · clique em Editar</span>'}</div>
-  <div class="row"><button class="btn w m" onclick="sendOrc('${o.id}')">WhatsApp</button><button class="btn s m" onclick="pdf('${o.id}')">PDF</button>${o.st==="pendente"?`<button class="btn s m" onclick="editOrc('${o.id}')">Editar</button><button class="btn m" onclick="abrirAprovacao('${o.id}')">Aprovar e dar baixa</button><button class="btn s m" onclick="st('${o.id}','recusado')">Recusar</button>`:""}<button class="btn d m" onclick="del('orc','${o.id}')">Excluir</button></div>
-</div>`).join("")||'<span class="mu">Sem orçamentos.</span>'}</div>`;
+  <div class="row"><button class="btn w m" onclick="sendOrc('${o.id}')">WhatsApp</button><button class="btn s m" onclick="pdf('${o.id}')">PDF</button>${o.st==="aprovado"?`<button type="button" class="btn s m" onclick="abrirExtrato58('${o.id}')">🧾 Extrato 58mm</button>`:""}${o.st==="pendente"?`<button class="btn s m" onclick="editOrc('${o.id}')">Editar</button><button class="btn m" onclick="abrirAprovacao('${o.id}')">Aprovar e dar baixa</button><button class="btn s m" onclick="st('${o.id}','recusado')">Recusar</button>`:""}<button class="btn d m" onclick="del('orc','${o.id}')">Excluir</button></div>
+</div>`
+}).join("")||'<span class="mu">Sem orçamentos.</span>'}</div>`;
 $("oc").value=CLI.c;$("oemp").value=CLI.emp;$("ot").value=CLI.t;
 if(editId)$("oh2").textContent="Editando orçamento #"+((S.orc.find(x=>x.id===editId)||{}).num||"");
 renderProds();pv();
@@ -1587,8 +1825,9 @@ function saveOrc(send){
   };
   const c=calc(oData);
   const old=editId&&S.orc.find(x=>x.id===editId);
-  const itemResumo=CLI.modoOpcoes?`${baseNome} (${ps.length} opções)`:ps.map(p=>p.nome).join(" + ");
+  const itemResumo=CLI.modoOpcoes?`${baseNome} (${ps.length} opções)`:ps.map(p=>p.qtd>1?`${p.nome} (${p.qtd}un)`:p.nome).join(" + ");
   const qtdResumo=CLI.modoOpcoes?(ps[0]?.qtd||1):ps.reduce((a,p)=>a+p.qtd,0);
+  const coresResumo=[...new Set(ps.map(p=>coresDoProduto(p)).filter(Boolean))].join(" | ");
   const o={
     ...(old||{}),
     id:old?old.id:uid(),
@@ -1601,6 +1840,7 @@ function saveOrc(send){
     prods:ps,
     item:itemResumo,
     qtd:qtdResumo,
+    coresResumo,
     custo:c.custo+c.taxasVal,
     total:c.total,
     st:"pendente"
@@ -1631,6 +1871,8 @@ function editOrc(i){
     itens:p.itens.length?p.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}],
     horas:p.horas||"",
     qtd:p.qtd,
+    plateUnica:!!p.plateUnica,
+    coresResumo:p.coresResumo||"",
     embalagem:p.embalagem??0,
     extras:p.extras,
     mg:p.mg,
@@ -1664,6 +1906,8 @@ function usarCat(i,x){
     itens:c.itens.length?c.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}],
     horas:c.horas||"",
     qtd:qtdAtual,
+    plateUnica:!!(PR[x]&&PR[x].plateUnica),
+    coresResumo:(PR[x]&&PR[x].coresResumo)||"",
     embalagem:+(c.embalagem??S.cfg.embalagemPadrao??0),
     extras:(c.extras||0)*qtdAtual,
     mg:k>0?Math.round((alvoRec/k-1)*10000)/100:S.cfg.mg,
@@ -1714,7 +1958,7 @@ function abrirAprovacao(i){
   }
 
   function horasSel(){
-    return selectedProds().reduce((acc,p)=>acc+(+p.horas||0)*(+p.qtd||1),0);
+    return selectedProds().reduce((acc,p)=>acc+horasProduto(p),0);
   }
 
   function getParams(){
@@ -1774,25 +2018,46 @@ function aprova(i,opts={}){
   const o=S.orc.find(x=>x.id===i);
   if(!pronto(o))return alert("Esse orçamento ainda não tem filamento e valor em todos os produtos. Clique em Editar para completar.");
   const chosen=opts.chosen||prodsOf(o);
-  chosen.forEach(p=>p.itens.forEach(it=>{const f=F(it.fil);if(f){f.rest=Math.max(0,f.rest-it.peso*p.qtd);put("fil",f)}}));
+  chosen.forEach(p=>{
+    const mult=p.plateUnica?1:Math.max(1,+p.qtd||1);
+    p.itens.forEach(it=>{const f=F(it.fil);if(f){f.rest=Math.max(0,f.rest-it.peso*mult);put("fil",f)}});
+  });
   const totCalc=chosen.reduce((a,p)=>a+calcP(p).total,0);
   const custoCalc=chosen.reduce((a,p)=>{const c=calcP(p);return a+c.custo+c.taxasVal},0);
   const descPedido=chosen.map(p=>p.opcao?`${p.nome} (${p.opcao})`:p.nome).join(" + ");
+  const qtdPedido=chosen.reduce((a,p)=>a+Math.max(1,+p.qtd||1),0);
+  const coresPedido=[...new Set(chosen.map(p=>coresDoProduto(p)).filter(Boolean))].join(" | ");
 
   o.st="aprovado";
   o.total=totCalc;
   o.custo=custoCalc;
   put("orc",o);
+
+  const venId=uid();
   put("ven",{
-    id:uid(),data:hoje(),cli:o.cli,tel:o.tel,item:descPedido,total:totCalc,custo:custoCalc,
-    pago:false,pg:"",orc:o.id,num:o.num,sp:"fila",
+    id:venId,data:hoje(),cli:o.cli,empresa:o.empresa||"",tel:o.tel,item:descPedido,qtd:qtdPedido,pecasFeitas:0,coresResumo:coresPedido,
+    total:totCalc,custo:custoCalc,pago:false,pg:"",orc:o.id,num:o.num,sp:"fila",
     previsao:opts.previsao||"",
-    horasTotais:opts.horasTotais||chosen.reduce((a,p)=>a+(+p.horas||0)*(+p.qtd||1),0),
+    horasTotais:opts.horasTotais||chosen.reduce((a,p)=>a+horasProduto(p),0),
     margemUsada:typeof opts.margemUsada==="number"?opts.margemUsada:0
   });
-  alert(opts.previsao?`Pedido criado! Previsão de entrega: ${fd(opts.previsao)}.`:"Pedido criado na fila e filamentos baixados do estoque.");
   nav();
   V.orc();
+
+  const avBg=document.createElement("div");
+  avBg.className="modal-bg";
+  avBg.innerHTML=`<div class="card" style="max-width:420px;width:100%;margin:0">
+    <h2>Pedido #${esc(o.num||"")} aprovado!</h2>
+    <p class="mu">Filamentos baixados e pedido adicionado à fila${opts.previsao?` (entrega prevista: <b>${fd(opts.previsao)}</b>)`:""}.</p>
+    <div class="row" style="margin-top:14px">
+      <button type="button" class="btn" id="btnGerarExt58">🧾 Gerar extrato do pedido (58mm)</button>
+      <button type="button" class="btn s" id="btnFecharAv">Concluir</button>
+    </div>
+  </div>`;
+  document.body.appendChild(avBg);
+  avBg.querySelector("#btnFecharAv").onclick=()=>avBg.remove();
+  avBg.querySelector("#btnGerarExt58").onclick=()=>{avBg.remove();abrirExtrato58(venId)};
+  avBg.onclick=ev=>{if(ev.target===avBg)avBg.remove()};
 }
 
 function msgOrc(o){
@@ -1800,13 +2065,15 @@ function msgOrc(o){
   const h=horasDoOrc(o);
   const sim=h>0?simularPrazo(h,horasDiaCfg(),S.cfg.pularDom!==false,margemProjCfg()):null;
   const prazoLinha=sim?`\n\n⏱️ *Prazo estimado:* ${fd(sim.dataEntrega)} (~${h.toFixed(1)}h de impressão)`:"";
+  const coresGerais=[...new Set(ps.map(p=>coresDoProduto(p)).filter(Boolean))].join(" | ");
+  const coresLinha=coresGerais?`\n🎨 *Cores:* ${coresGerais}`:"";
   const intro=o.empresa
     ?`Olá, *${o.cli}*! Tudo bem? 👋\n\nSegue o orçamento da *${nm()}* para os itens personalizados da *${o.empresa}*:`
     :`Olá, *${o.cli}*! Tudo bem? 👋\n\nSegue o orçamento${o.num?" nº "+o.num:""} da *${nm()}*:`;
 
   if(o.modoOpcoes&&ps.length){
     const p0=ps[0];
-    const cabecalho=`🧩 *Produto:* ${p0.nome}\n📦 *Quantidade:* ${p0.qtd} ${p0.qtd===1?"unidade":"unidades"}\n\nConfira as ${ps.length===2?"duas opções":ps.length+" opções"} de acabamento disponíveis:`;
+    const cabecalho=`🧩 *Produto:* ${p0.nome}\n📦 *Quantidade:* ${p0.qtd} ${p0.qtd===1?"unidade":"unidades"}${coresLinha}\n\nConfira as ${ps.length===2?"duas opções":ps.length+" opções"} de acabamento disponíveis:`;
     const blocos=ps.map((p,idx)=>{
       const tot=calcP(p).total;
       const unit=tot/Math.max(1,p.qtd);
@@ -1819,7 +2086,9 @@ function msgOrc(o){
   const listaItens=ps.map(p=>{
     const tot=calcP(p).total;
     const unit=tot/Math.max(1,p.qtd);
-    return `🧩 *Produto:* ${p.nome}\n📦 *Quantidade:* ${p.qtd} ${p.qtd===1?"unidade":"unidades"}\n- Valor unitário: ${R(unit)}\n- *Valor Total (${p.qtd} unid.): ${R(tot)}*`;
+    const cProd=coresDoProduto(p);
+    const cItem=cProd?`\n🎨 *Cores:* ${cProd}`:"";
+    return `🧩 *Produto:* ${p.nome}\n📦 *Quantidade:* ${p.qtd} ${p.qtd===1?"unidade":"unidades"}${cItem}\n- Valor unitário: ${R(unit)}\n- *Valor Total (${p.qtd} unid.): ${R(tot)}*`;
   }).join("\n\n");
 
   const resumoGeral=ps.length>1?`\n\n💰 *Valor Total do Orçamento: ${R(o.total)}*`:"";
@@ -1834,7 +2103,7 @@ y=46;d.setDrawColor(232,89,12);d.setLineWidth(0.8);d.line(15,y-6,195,y-6);
 d.setFont("helvetica","bold");d.setFontSize(11);d.text("Cliente",15,y);d.setFont("helvetica","normal");d.text(o.cli+(o.empresa?" · "+o.empresa:"")+(o.tel?"  ·  "+o.tel:""),40,y);
 y+=12;d.setFillColor(240,238,232);d.rect(15,y-5,180,8,"F");d.setFont("helvetica","bold");d.text("Descrição",17,y);d.text("Qtd",120,y);d.text("Unitário",145,y);d.text("Total",193,y,{align:"right"});
 y+=10;d.setFont("helvetica","normal");
-prodsOf(o).forEach((p,idx)=>{const t=calcP(p).total,descPdf=o.modoOpcoes?`Opção ${idx+1}: ${p.opcao||p.nome} (${p.nome})`:p.nome,ln=d.splitTextToSize(descPdf,95);if(y>245){d.addPage();y=20}d.setFontSize(11);d.setTextColor(0);d.text(ln,17,y);d.text(String(p.qtd),120,y);d.text(R(t/p.qtd),145,y);d.text(R(t),193,y,{align:"right"});y+=ln.length*5;d.setFontSize(9);d.setTextColor(110);d.text("Material: "+p.itens.map(it=>fnome(F(it.fil))).join(", "),17,y);y+=8});
+prodsOf(o).forEach((p,idx)=>{const t=calcP(p).total,descPdf=o.modoOpcoes?`Opção ${idx+1}: ${p.opcao||p.nome} (${p.nome})`:p.nome,ln=d.splitTextToSize(descPdf,95);if(y>245){d.addPage();y=20}d.setFontSize(11);d.setTextColor(0);d.text(ln,17,y);d.text(String(p.qtd),120,y);d.text(R(t/p.qtd),145,y);d.text(R(t),193,y,{align:"right"});y+=ln.length*5;const cProd=coresDoProduto(p);if(cProd){d.setFontSize(9);d.setTextColor(110);d.text("Cores: "+cProd,17,y);y+=5}d.setFontSize(9);d.setTextColor(110);d.text("Material: "+p.itens.map(it=>fnome(F(it.fil))).join(", "),17,y);y+=8});
 if(!o.modoOpcoes){d.setTextColor(0);d.line(15,y,195,y);y+=9;d.setFont("helvetica","bold");d.setFontSize(14);d.text("TOTAL",120,y);d.text(R(o.total),193,y,{align:"right"})}
 d.setFont("helvetica","normal");d.setFontSize(9);d.setTextColor(110);d.text("Orçamento válido por 7 dias. Prazo e condições de pagamento a combinar.",15,275);d.text(nm()+(c.wa?"  ·  WhatsApp "+c.wa:""),15,281);
 d.save(`Orcamento-${o.num||""}-${o.cli.replace(/[^\w]+/g,"_")}.pdf`)}
