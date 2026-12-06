@@ -222,7 +222,7 @@ function hoje(){
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
 }
 function mesAtual(){return hoje().slice(0,7)}
-function fd(d)=>(d||"").split("-").reverse().join("/");
+function fd(d){return (d||"").split("-").reverse().join("/");}
 function g(i){return $(i).value;}
 function F(f){return S.fil.find(function(x){return x.id===f;});}
 function cpg(f){return f?(+f.preco||0)/Math.max(1,+f.rolo||1000):0;}
