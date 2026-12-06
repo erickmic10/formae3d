@@ -1,448 +1,284 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Catálogo · Formaê 3D</title>
+<title>Formaê 3D · Catálogo</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Formaê 3D · Catálogo">
+<meta property="og:description" content="Transformando ideias em realidade. Peças impressas em 3D sob medida.">
+<meta property="og:image" content="">
 <style>
 :root{
   --bg:#f4f2ee;--sf:#ffffff;--sf2:#faf9f7;--tx:#181816;--mu:#63625c;--bd:#e2dfd7;
-  --ac:#e8590c;--ac-bg:rgba(232,89,12,.1);--ok:#2b8a3e;--sh:0 2px 8px rgba(0,0,0,.05)
-}
-@media(prefers-color-scheme:dark){
-  :root{
-    --bg:#121210;--sf:#1c1c19;--sf2:#242420;--tx:#f3f1ec;--mu:#9e9d95;--bd:#2f2f2b;
-    --ac:#ff8a3d;--ac-bg:rgba(255,138,61,.14);--ok:#51cf66;--sh:0 2px 10px rgba(0,0,0,.3);
-    color-scheme:dark
-  }
+  --ac:#e8590c;--ac-bg:rgba(232,89,12,.1);--ok:#2b8a3e
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:96px;-webkit-font-smoothing:antialiased}
-.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd)}
-header{max-width:1040px;margin:0 auto;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:96px}
+header{max-width:1060px;margin:0 auto;padding:18px 16px 8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px}
 .brand img{height:38px;max-width:140px;object-fit:contain;border-radius:8px}
-.brand h1{font-size:20px;margin:0;letter-spacing:-.02em}
-.brand small{display:block;color:var(--mu);font-size:12.5px}
-
-main{max-width:1040px;margin:0 auto;padding:16px}
-.search-bar{margin-bottom:16px}
-input,textarea{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx);font:inherit}
-input:focus,textarea:focus{outline:none;border-color:var(--ac)}
-
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:14px}
-.card{background:var(--sf);border:1px solid var(--bd);border-radius:16px;overflow:hidden;box-shadow:var(--sh);display:flex;flex-direction:column}
-.card-img{width:100%;height:210px;object-fit:cover;background:var(--sf2);cursor:pointer;display:block}
-.card-noimg{width:100%;height:150px;background:var(--sf2);display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:13px}
-.card-body{padding:14px;flex:1;display:flex;flex-direction:column;gap:8px}
-.card-title{font-size:16.5px;font-weight:700;margin:0}
-.card-desc{color:var(--mu);font-size:13.5px;margin:0;flex:1}
-
-.desc-box{background:var(--sf2);border:1px dashed var(--bd);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
-.desc-box-title{font-size:11.5px;font-weight:700;color:var(--ok);text-transform:uppercase;letter-spacing:.03em}
-.desc-pill{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--tx);padding:2px 0}
-.desc-pill b{color:var(--ok)}
-
-.price-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;padding-top:10px;border-top:1px solid var(--bd)}
-.price{font-size:18px;font-weight:700;color:var(--ac)}
-.btn{border:0;background:var(--ac);color:#fff;border-radius:10px;padding:9px 14px;font:600 14px/1.2 inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.btn:hover{opacity:.92}
+h1{margin:0;font-size:22px;letter-spacing:-.02em}
+.mu{color:var(--mu);font-size:13.5px}
+.wrap{max-width:1060px;margin:0 auto;padding:8px 16px}
+.cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:999px;padding:7px 14px;font:500 13.5px/1 inherit;cursor:pointer}
+.chip.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.gal{display:flex;gap:4px;height:185px;background:var(--sf2);overflow:hidden}
+.gal img{flex:1;min-width:0;width:100%;height:100%;object-fit:cover;cursor:pointer}
+.body{padding:14px}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--ac-bg);color:var(--ac);margin-bottom:6px}
+.preco{font-size:18px;font-weight:700;color:var(--ac);margin-top:8px}
+.btn{border:0;background:var(--ac);color:#fff;border-radius:10px;padding:9px 14px;font:600 14px/1.2 inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .btn.s{background:var(--sf2);color:var(--tx);border:1px solid var(--bd)}
 .btn.w{background:#25d366;color:#052e16}
-.btn.m{padding:6px 10px;font-size:13px;border-radius:8px}
-
-.cart-bar{position:fixed;left:12px;right:12px;bottom:14px;z-index:20;max-width:680px;margin:0 auto;background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:12px 16px;box-shadow:0 10px 28px rgba(0,0,0,.22);display:flex;justify-content:space-between;align-items:center;gap:12px}
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(2px);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px}
-.modal-card{background:var(--sf);border:1px solid var(--bd);border-radius:16px;padding:18px;max-width:520px;width:100%;max-height:88vh;overflow-y:auto}
-.cart-item{border-bottom:1px solid var(--bd);padding:10px 0;display:flex;flex-direction:column;gap:4px}
-.cart-item:last-child{border-bottom:0}
-.qty-ctrl{display:inline-flex;align-items:center;gap:6px}
-.qty-ctrl button{width:28px;height:28px;border-radius:8px;border:1px solid var(--bd);background:var(--sf2);color:var(--tx);font-weight:700;cursor:pointer}
-.tag-ok{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
-.hint-next{font-size:12px;color:var(--ac);font-weight:500}
+.cart-bar{position:fixed;left:0;right:0;bottom:0;background:var(--sf);border-top:1px solid var(--bd);padding:12px 16px;z-index:20;box-shadow:0 -4px 18px rgba(0,0,0,.08)}
+.cart-inner{max-width:1060px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:18px;max-width:460px;width:100%;max-height:90vh;overflow-y:auto}
+label{display:block;font-size:12px;color:var(--mu);margin:8px 0 4px}
+input,textarea{width:100%;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;background:var(--sf2);color:var(--tx);font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
 </style></head><body>
-<div class="top">
-  <header>
-    <div class="brand">
-      <img id="cLogo" style="display:none" alt="">
-      <div>
-        <h1 id="cNome">Formaê 3D</h1>
-        <small id="cSlogan">Catálogo de produtos impressos em 3D</small>
-      </div>
+
+<header>
+  <div class="brand">
+    <img id="cLogo" style="display:none" alt="">
+    <div>
+      <h1 id="cNome">Formaê 3D</h1>
+      <div class="mu" id="cSlogan">Transformando ideias em realidade.</div>
     </div>
-    <button class="btn s m" id="btnTopoCart" onclick="abrirCarrinho()">🛒 Carrinho (0)</button>
-  </header>
+  </div>
+  <input id="cBusca" placeholder="Buscar produto…" style="max-width:240px" oninput="renderGrid()">
+</header>
+
+<div class="wrap">
+  <div class="cats" id="cCats"></div>
+  <div class="grid" id="cGrid"><span class="mu">Carregando catálogo…</span></div>
 </div>
 
-<main>
-  <div class="search-bar">
-    <input id="busca" type="search" placeholder="Buscar produto no catálogo..." oninput="render()">
+<div class="cart-bar">
+  <div class="cart-inner">
+    <div><b id="cartResumo">Carrinho vazio</b> <span class="mu" id="cartTotal"></span></div>
+    <button class="btn w" onclick="abrirCheckout()">Enviar pedido / WhatsApp</button>
   </div>
-  <div id="lista" class="grid">
-    <div style="color:var(--mu)">Carregando catálogo...</div>
-  </div>
-</main>
-
-<div class="cart-bar" id="cartBar" style="display:none">
-  <div>
-    <div style="font-size:13px;color:var(--mu)" id="cartResumo">0 itens</div>
-    <div style="font-size:18px;font-weight:700;color:var(--ac)" id="cartTotal">R$ 0,00</div>
-  </div>
-  <button class="btn" onclick="abrirCarrinho()">Ver pedido e enviar</button>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script>
 const SUPABASE_URL = "https://uondvxvghiweiuruqmwt.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_U0rZLXCqWPKQ3V2U6CpoYA_hXcyWDr_";
+const CART_KEY = "formae3d_cart_v1";
 
-let CAT = [];
-let FIL = [];
-let CFG = {
-  nome: "Formaê 3D",
-  slogan: "Transformando ideias em realidade.",
-  wa: "",
-  kwh: 0.9, w: 200, maq: 3, mg: 100,
-  falhasPct: 5, desperdicioPct: 2, operacionalPct: 10, embalagemPadrao: 0,
-  impostoPct: 0, marketplacePct: 0, taxaFixa: 0, roasMedio: 0,
-  logo: ""
-};
-let CART = {}; // { id: qtd }
+let PUB = { empresa:"Formaê 3D", slogan:"Transformando ideias em realidade.", wa:"", logo:"", itens:[] };
+let catAtual = "Todas";
+let CART = [];
 
-const $ = i => document.getElementById(i);
-const R = n => (+n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const phone = t => { t = String(t || "").replace(/\D/g, ""); return t.length <= 11 ? "55" + t : t; };
+const R = n => (+n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
-function arredValor(val, ativo, modo = "ceil1") {
-  const n = +val || 0;
-  if (!ativo || n <= 0) return Math.round(n * 100) / 100;
-  if (modo === "round1") return Math.round(n);
-  if (modo === "ceil05") return Math.ceil(n * 2) / 2;
-  return Math.ceil(n);
+function loadCart(){
+  try{
+    const raw=sessionStorage.getItem(CART_KEY);
+    CART=raw?JSON.parse(raw):[];
+    if(!Array.isArray(CART))CART=[];
+  }catch(e){CART=[]}
 }
 
-function precoBaseItem(c) {
-  if (+c.preco > 0) return arredValor(+c.preco, !!c.arred, c.arredModo || "ceil1");
-  const cpg = f => f && f.rolo > 0 ? (+f.preco || 0) / (+f.rolo || 1) : 0;
-  const horaCusto = (+CFG.kwh || 0) * (+CFG.w || 0) / 1000 + (+CFG.maq || 0);
-  const mat = (c.itens || []).reduce((a, i) => a + cpg(FIL.find(x => x.id === i.fil)) * (+i.peso || 0), 0);
-  const maq = horaCusto * (+c.horas || 0);
-  const extrasPct = ((+CFG.falhasPct || 0) + (+CFG.desperdicioPct || 0) + (+CFG.operacionalPct || 0)) / 100;
-  const emb = +(c.embalagem ?? CFG.embalagemPadrao ?? 0) || 0;
-  const extras = +(c.extras || 0);
-  const custo = (mat + maq) * (1 + extrasPct) + emb + extras;
-  let bruto = custo * (1 + (+CFG.mg || 0) / 100);
-  if (c.usaTaxas) {
-    const imp = Math.max(0, +CFG.impostoPct || 0);
-    const mkt = Math.max(0, +CFG.marketplacePct || 0);
-    const roas = Math.max(0, +CFG.roasMedio || 0);
-    const ads = roas > 0 ? (100 / roas) : 0;
-    const fixa = Math.max(0, +CFG.taxaFixa || 0);
-    const pctTotal = (imp + mkt + ads) / 100;
-    bruto = (bruto + fixa) / Math.max(0.05, 1 - pctTotal);
-  }
-  return arredValor(bruto, !!c.arred, c.arredModo || "ceil1");
+function saveCart(){
+  try{sessionStorage.setItem(CART_KEY,JSON.stringify(CART))}catch(e){}
+  renderCartBar();
 }
 
-function normDescs(arr) {
-  return (Array.isArray(arr) ? arr : [])
-    .map(d => ({
-      min: Math.max(2, Math.round(+d.min || 0)),
-      tipo: d.tipo === "valor" ? "valor" : "pct",
-      val: Math.max(0, +d.val || 0)
-    }))
-    .filter(d => d.min >= 2 && d.val > 0)
-    .sort((a, b) => a.min - b.min);
+function precoUnitEfetivo(item, qtd){
+  const base=+item.preco||0;
+  const q=Math.max(1,+qtd||1);
+  const descs=Array.isArray(item.descontos)?item.descontos:[];
+  let regra=null;
+  for(const d of descs){if(q>=d.min)regra=d;}
+  if(!regra)return base;
+  return regra.tipo==="pct"?base*(1-regra.val/100):Math.max(0,base-regra.val);
 }
 
-function precoComDesconto(baseUnit, qtd, descs) {
-  const q = Math.max(1, +qtd || 1);
-  const lista = normDescs(descs);
-  let regra = null;
-  let prox = null;
-  for (const d of lista) {
-    if (q >= d.min) regra = d;
-    else if (!prox) prox = d;
-  }
-  if (!regra) return { unit: baseUnit, regra: null, prox, economiaUnit: 0 };
-  const unit = regra.tipo === "pct"
-    ? baseUnit * (1 - regra.val / 100)
-    : Math.max(0, baseUnit - regra.val);
-  const finalUnit = Math.round(unit * 100) / 100;
-  return {
-    unit: finalUnit,
-    regra,
-    prox,
-    economiaUnit: Math.max(0, baseUnit - finalUnit)
+function addCart(itemId){
+  const it=PUB.itens.find(x=>x.id===itemId);
+  if(!it)return;
+  const minQ=Math.max(1,+it.minQtd||1);
+  const ex=CART.find(x=>x.id===itemId);
+  if(ex){ex.qtd+=1;}
+  else{CART.push({id:it.id,nome:it.nome,preco:+it.preco||0,minQtd:minQ,qtd:minQ});}
+  saveCart();
+}
+
+function renderCartBar(){
+  const qtdTotal=CART.reduce((a,x)=>a+(+x.qtd||0),0);
+  const valTotal=CART.reduce((a,x)=>{
+    const full=PUB.itens.find(i=>i.id===x.id)||{preco:x.preco};
+    return a+precoUnitEfetivo(full,x.qtd)*(+x.qtd||1);
+  },0);
+  document.getElementById("cartResumo").textContent=qtdTotal?`${qtdTotal} item(ns) no carrinho`:"Carrinho vazio";
+  document.getElementById("cartTotal").textContent=valTotal>0?`· Estimativa: ${R(valTotal)}`:"";
+}
+
+function setOgMeta(){
+  const titulo=`${PUB.empresa||"Formaê 3D"} · Catálogo`;
+  const desc=PUB.slogan||"Peças impressas em 3D sob medida.";
+  const img=(PUB.itens.find(i=>i.foto)?.foto)||PUB.logo||"";
+  document.title=titulo;
+  const setM=(prop,val)=>{
+    const el=document.querySelector(`meta[property="${prop}"]`);
+    if(el&&val)el.setAttribute("content",val);
   };
+  setM("og:title",titulo);
+  setM("og:description",desc);
+  if(img)setM("og:image",img);
 }
 
-function labelDesconto(d) {
-  return d.tipo === "pct" ? `-${d.val}%` : `-${R(d.val)}/un`;
+function renderCats(){
+  const cats=["Todas",...new Set(PUB.itens.map(i=>i.categoria||"Geral"))];
+  document.getElementById("cCats").innerHTML=cats.map(c=>`<button class="chip ${catAtual===c?"on":""}" onclick="catAtual='${esc(c).replace(/'/g,"\\'")}';renderCats();renderGrid()">${esc(c)}</button>`).join("");
 }
 
-function verFoto(src, titulo) {
-  if (!src) return;
-  const bg = document.createElement("div");
-  bg.className = "modal-bg";
-  bg.innerHTML = `<div class="modal-card" style="max-width:640px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <b>${esc(titulo)}</b>
-      <button class="btn s m" id="clsF">Fechar</button>
-    </div>
-    <img src="${esc(src)}" alt="" style="width:100%;max-height:74vh;object-fit:contain;border-radius:10px">
-  </div>`;
-  document.body.appendChild(bg);
-  bg.querySelector("#clsF").onclick = () => bg.remove();
-  bg.onclick = e => { if (e.target === bg) bg.remove(); };
-}
-
-function addCart(id, delta = 1) {
-  const cur = CART[id] || 0;
-  const next = cur + delta;
-  if (next <= 0) delete CART[id];
-  else CART[id] = next;
-  updCartBar();
-  render();
-}
-
-function updCartBar() {
-  const ids = Object.keys(CART);
-  let totalItens = 0;
-  let totalValor = 0;
-  ids.forEach(id => {
-    const item = CAT.find(x => x.id === id);
-    if (!item) return;
-    const q = CART[id];
-    const base = precoBaseItem(item);
-    const { unit } = precoComDesconto(base, q, item.descontos);
-    totalItens += q;
-    totalValor += unit * q;
+function renderGrid(){
+  const q=(document.getElementById("cBusca").value||"").trim().toLowerCase();
+  const list=PUB.itens.filter(it=>{
+    const okCat=catAtual==="Todas"||(it.categoria||"Geral")===catAtual;
+    const okBusca=!q||(it.nome||"").toLowerCase().includes(q)||(it.desc||"").toLowerCase().includes(q);
+    return okCat&&okBusca;
   });
-
-  $("btnTopoCart").textContent = `🛒 Carrinho (${totalItens})`;
-  if (totalItens > 0) {
-    $("cartBar").style.display = "flex";
-    $("cartResumo").textContent = `${totalItens} ${totalItens === 1 ? "unidade selecionada" : "unidades selecionadas"}`;
-    $("cartTotal").textContent = R(totalValor);
-  } else {
-    $("cartBar").style.display = "none";
-  }
-}
-
-function abrirCarrinho() {
-  const ids = Object.keys(CART).filter(id => CAT.some(x => x.id === id));
-  const bg = document.createElement("div");
-  bg.className = "modal-bg";
-
-  function renderModal() {
-    const ativos = Object.keys(CART).filter(id => CAT.some(x => x.id === id));
-    if (!ativos.length) {
-      bg.innerHTML = `<div class="modal-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <h2 style="margin:0;font-size:18px">Seu pedido</h2>
-          <button class="btn s m" id="clsC">Fechar</button>
-        </div>
-        <p style="color:var(--mu)">Seu carrinho está vazio. Adicione itens do catálogo para solicitar orçamento.</p>
-      </div>`;
-      bg.querySelector("#clsC").onclick = () => bg.remove();
-      return;
-    }
-
-    let somaGeral = 0;
-    let economiaGeral = 0;
-    let temSobConsulta = false;
-
-    const linhas = ativos.map(id => {
-      const c = CAT.find(x => x.id === id);
-      const q = CART[id];
-      const base = precoBaseItem(c);
-      if (base <= 0) temSobConsulta = true;
-      const info = precoComDesconto(base, q, c.descontos);
-      const sub = info.unit * q;
-      const econ = info.economiaUnit * q;
-      somaGeral += sub;
-      economiaGeral += econ;
-
-      const faltaProx = info.prox ? info.prox.min - q : 0;
-      const dicaProx = info.prox && base > 0
-        ? `<div class="hint-next">💡 Adicione mais ${faltaProx} ${faltaProx === 1 ? "unidade" : "unidades"} para ganhar ${labelDesconto(info.prox)} (${R(precoComDesconto(base, info.prox.min, c.descontos).unit)}/un)!</div>`
-        : "";
-
-      return `<div class="cart-item">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-          <div>
-            <b>${esc(c.nome)}</b>
-            ${info.regra ? ` <span class="tag-ok">Desconto ${labelDesconto(info.regra)} aplicado</span>` : ""}
-            <div style="font-size:13px;color:var(--mu)">
-              ${base > 0
-                ? (info.regra ? `<s>${R(base)}</s> <b>${R(info.unit)}/un</b>` : `${R(info.unit)}/un`)
-                : "Preço sob consulta"}
-            </div>
-          </div>
-          <div class="qty-ctrl">
-            <button type="button" onclick="modCartModal('${id}',-1)">−</button>
-            <b>${q}</b>
-            <button type="button" onclick="modCartModal('${id}',1)">+</button>
-          </div>
-        </div>
-        ${dicaProx}
-        ${base > 0 ? `<div style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:2px">
-          <span style="color:var(--mu)">Subtotal (${q}x)</span>
-          <b>${R(sub)}</b>
-        </div>` : ""}
-      </div>`;
-    }).join("");
-
-    bg.innerHTML = `<div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <h2 style="margin:0;font-size:18px">Resumo do pedido</h2>
-        <button class="btn s m" id="clsC">Fechar</button>
-      </div>
-      <div>${linhas}</div>
-      <div style="background:var(--sf2);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:12px 0">
-        ${economiaGeral > 0 ? `<div style="display:flex;justify-content:space-between;color:var(--ok);font-size:13.5px;margin-bottom:4px"><span>Economia com desconto por quantidade</span><b>-${R(economiaGeral)}</b></div>` : ""}
-        <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:700;color:var(--ac)">
-          <span>Total estimado</span>
-          <span>${temSobConsulta && somaGeral === 0 ? "Sob consulta" : R(somaGeral)}</span>
-        </div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
-        <div>
-          <label style="font-size:12px;color:var(--mu);display:block;margin-bottom:4px">Seu nome</label>
-          <input id="cliNome" placeholder="Ex: João Silva">
-        </div>
-        <div>
-          <label style="font-size:12px;color:var(--mu);display:block;margin-bottom:4px">Cor / personalização / observação (opcional)</label>
-          <textarea id="cliObs" rows="2" placeholder="Ex: Gostaria na cor preta com detalhes em branco..."></textarea>
-        </div>
-      </div>
-      <button class="btn w" style="width:100%" onclick="enviarPedidoWa()">Enviar pedido no WhatsApp</button>
-    </div>`;
-    bg.querySelector("#clsC").onclick = () => bg.remove();
-  }
-
-  window.modCartModal = (id, delta) => {
-    addCart(id, delta);
-    renderModal();
-  };
-
-  renderModal();
-  document.body.appendChild(bg);
-  bg.onclick = e => { if (e.target === bg) bg.remove(); };
-}
-
-function enviarPedidoWa() {
-  const nomeCli = ($("cliNome")?.value || "").trim();
-  const obs = ($("cliObs")?.value || "").trim();
-  const ativos = Object.keys(CART).filter(id => CAT.some(x => x.id === id));
-  if (!ativos.length) return;
-
-  let total = 0;
-  const itensTxt = ativos.map(id => {
-    const c = CAT.find(x => x.id === id);
-    const q = CART[id];
-    const base = precoBaseItem(c);
-    const info = precoComDesconto(base, q, c.descontos);
-    const sub = info.unit * q;
-    total += sub;
-    if (base <= 0) return `• *${q}x ${c.nome}* (sob consulta)`;
-    const descNota = info.regra ? ` _(desconto ${labelDesconto(info.regra)} aplicado)_` : "";
-    return `• *${q}x ${c.nome}* — ${R(info.unit)}/un = *${R(sub)}*${descNota}`;
-  }).join("\n");
-
-  const saudacao = nomeCli ? `Olá! Me chamo *${nomeCli}* e` : `Olá!`;
-  const obsTxt = obs ? `\n\n📝 *Observações:* ${obs}` : "";
-  const totalTxt = total > 0 ? `\n\n💰 *Total estimado: ${R(total)}*` : "";
-  const msg = `${saudacao} vi o catálogo da *${CFG.nome || "Formaê 3D"}* e gostaria de solicitar:\n\n${itensTxt}${totalTxt}${obsTxt}`;
-
-  const waNum = CFG.wa ? phone(CFG.wa) : "";
-  window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
-}
-
-function render() {
-  const termo = ($("busca").value || "").trim().toLowerCase();
-  const filtrados = CAT.filter(c =>
-    !termo ||
-    (c.nome || "").toLowerCase().includes(termo) ||
-    (c.desc || "").toLowerCase().includes(termo)
-  );
-
-  if (!filtrados.length) {
-    $("lista").innerHTML = `<div style="color:var(--mu)">Nenhum produto encontrado.</div>`;
+  const grid=document.getElementById("cGrid");
+  if(!list.length){
+    grid.innerHTML=`<span class="mu">Nenhum produto encontrado.</span>`;
     return;
   }
-
-  $("lista").innerHTML = filtrados.map(c => {
-    const base = precoBaseItem(c);
-    const descs = normDescs(c.descontos);
-    const qtdCart = CART[c.id] || 0;
-
-    const blocoDescontos = descs.length ? `
-      <div class="desc-box">
-        <div class="desc-box-title">🏷️ Desconto por quantidade</div>
-        ${descs.map(d => {
-          const unitFaixa = base > 0 ? precoComDesconto(base, d.min, [d]).unit : 0;
-          return `<div class="desc-pill">
-            <span>A partir de <b>${d.min} un.</b></span>
-            <span><b>${labelDesconto(d)}</b>${base > 0 ? ` (${R(unitFaixa)}/un)` : ""}</span>
-          </div>`;
-        }).join("")}
-      </div>` : "";
-
+  grid.innerHTML=list.map(it=>{
+    const imgs=Array.isArray(it.fotos)&&it.fotos.length?it.fotos:(it.foto?[it.foto]:[]);
+    const minQ=Math.max(1,+it.minQtd||1);
     return `<div class="card">
-      ${c.foto
-        ? `<img class="card-img" src="${esc(c.foto)}" alt="${esc(c.nome)}" onclick="verFoto(this.src,'${esc(c.nome)}')">`
-        : `<div class="card-noimg">Sem foto</div>`}
-      <div class="card-body">
-        <h3 class="card-title">${esc(c.nome)}</h3>
-        ${c.desc ? `<p class="card-desc">${esc(c.desc)}</p>` : `<div style="flex:1"></div>`}
-        ${blocoDescontos}
-        <div class="price-row">
-          <div>
-            <div style="font-size:11.5px;color:var(--mu)">Valor unitário</div>
-            <div class="price">${base > 0 ? R(base) : "Sob consulta"}</div>
-          </div>
-          ${qtdCart > 0
-            ? `<div class="qty-ctrl">
-                <button type="button" onclick="addCart('${c.id}',-1)">−</button>
-                <b>${qtdCart}</b>
-                <button type="button" onclick="addCart('${c.id}',1)">+</button>
-              </div>`
-            : `<button class="btn m" onclick="addCart('${c.id}',1)">+ Adicionar</button>`}
+      <div>
+        ${imgs.length?`<div class="gal">${imgs.map(src=>`<img src="${esc(src)}" alt="" onclick="verFoto(this.src)">`).join("")}</div>`:""}
+        <div class="body">
+          <span class="tag">${esc(it.categoria||"Geral")}</span>
+          <b>${esc(it.nome)}</b>
+          ${it.desc?`<div class="mu" style="margin-top:4px">${esc(it.desc)}</div>`:""}
+          <div class="mu" style="margin-top:6px">${it.prazo?`⏱️ ${esc(it.prazo)} · `:""}Mín.: ${minQ} un</div>
+          <div class="preco">${(+it.preco)>0?R(it.preco):"Sob consulta"}</div>
         </div>
+      </div>
+      <div class="body" style="padding-top:0">
+        <button class="btn" style="width:100%" onclick="addCart('${esc(it.id).replace(/'/g,"\\'")}')">+ Adicionar ao pedido</button>
       </div>
     </div>`;
   }).join("");
 }
 
-async function init() {
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  const { data, error } = await sb.from("formae3d_docs").select("collection,id,data");
-  if (error) {
-    $("lista").innerHTML = `<div style="color:var(--mu)">Não foi possível carregar o catálogo agora.</div>`;
-    return;
-  }
-
-  (data || []).forEach(row => {
-    if (row.collection === "cat") CAT.push({ ...row.data, id: row.id });
-    else if (row.collection === "fil") FIL.push({ ...row.data, id: row.id });
-    else if (row.collection === "cfg" && row.id === "main") CFG = { ...CFG, ...row.data };
-    else if (row.collection === "public_cfg" && row.id === "main") {
-      if (row.data.nome) CFG.nome = row.data.nome;
-      if (row.data.wa) CFG.wa = row.data.wa;
-    }
-  });
-
-  $("cNome").textContent = CFG.nome || "Formaê 3D";
-  document.title = `Catálogo · ${CFG.nome || "Formaê 3D"}`;
-  if (CFG.slogan) $("cSlogan").textContent = CFG.slogan;
-  if (CFG.logo) {
-    $("cLogo").src = CFG.logo;
-    $("cLogo").style.display = "block";
-  }
-
-  render();
+function verFoto(src){
+  const bg=document.createElement("div");
+  bg.className="modal-bg";
+  bg.innerHTML=`<div class="modal-card"><img src="${esc(src)}" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:8px"><div class="row"><button class="btn s" id="fCls">Fechar</button></div></div>`;
+  document.body.appendChild(bg);
+  bg.querySelector("#fCls").onclick=()=>bg.remove();
+  bg.onclick=ev=>{if(ev.target===bg)bg.remove()};
 }
 
-init();
+function abrirCheckout(){
+  if(!CART.length)return alert("Adicione pelo menos um item ao carrinho.");
+  const bg=document.createElement("div");
+  bg.className="modal-bg";
+  bg.innerHTML=`<div class="modal-card">
+    <h2 style="margin:0 0 8px">Enviar pedido</h2>
+    <div id="ckItens"></div>
+    <label>Seu nome</label><input id="ckNome" required placeholder="Ex: João Silva">
+    <label>Seu WhatsApp (opcional)</label><input id="ckTel" inputmode="tel" placeholder="Ex: 84999999999">
+    <label>Observações / cor / personalização</label><textarea id="ckObs" rows="2" placeholder="Ex: Quero na cor preta"></textarea>
+    <input id="ckHp" type="text" style="display:none" tabindex="-1" autocomplete="off">
+    <div class="row">
+      <button class="btn w" id="ckSend">Registrar e abrir WhatsApp</button>
+      <button class="btn s" id="ckClose">Fechar</button>
+    </div>
+  </div>`;
+  document.body.appendChild(bg);
+
+  function paintCk(){
+    let total=0;
+    document.getElementById("ckItens").innerHTML=CART.map((x,idx)=>{
+      const full=PUB.itens.find(i=>i.id===x.id)||{preco:x.preco};
+      const unit=precoUnitEfetivo(full,x.qtd);
+      const sub=unit*(+x.qtd||1);
+      total+=sub;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd)">
+        <div><b>${esc(x.nome)}</b><div class="mu">${x.qtd}x · ${R(sub)}</div></div>
+        <div class="row" style="margin:0">
+          <button type="button" class="btn s" style="padding:4px 8px" onclick="altQtd(${idx},-1)">−</button>
+          <button type="button" class="btn s" style="padding:4px 8px" onclick="altQtd(${idx},1)">+</button>
+        </div>
+      </div>`;
+    }).join("")+`<div style="margin-top:8px;font-weight:700">Estimativa total: ${R(total)}</div>`;
+  }
+
+  window.altQtd=(idx,delta)=>{
+    const minQ=Math.max(1,+CART[idx].minQtd||1);
+    const next=(+CART[idx].qtd||1)+delta;
+    if(next<minQ){CART.splice(idx,1);}else{CART[idx].qtd=next;}
+    saveCart();
+    if(!CART.length){bg.remove();return;}
+    paintCk();
+  };
+
+  paintCk();
+  bg.querySelector("#ckClose").onclick=()=>{delete window.altQtd;bg.remove()};
+  bg.querySelector("#ckSend").onclick=async()=>{
+    const cli=(document.getElementById("ckNome").value||"").trim();
+    const tel=(document.getElementById("ckTel").value||"").trim();
+    const obs=(document.getElementById("ckObs").value||"").trim();
+    const hp=(document.getElementById("ckHp").value||"").trim();
+    if(!cli)return alert("Informe seu nome.");
+    if(hp)return;
+
+    const totalEst=CART.reduce((a,x)=>{
+      const full=PUB.itens.find(i=>i.id===x.id)||{preco:x.preco};
+      return a+precoUnitEfetivo(full,x.qtd)*(+x.qtd||1);
+    },0);
+
+    const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+    await sb.from("formae3d_docs").insert({
+      collection:"ped_pub",
+      id:uid(),
+      data:{cli,tel,obs,itens:CART,totalEst,honeypot:"",criadoEm:new Date().toISOString()}
+    });
+
+    const linhas=CART.map(x=>`- ${x.qtd}x *${x.nome}*`).join("\n");
+    const msg=`Olá! Tudo bem? 👋\n\nSou *${cli}* e gostaria de pedir pelo catálogo da *${PUB.empresa||"Formaê 3D"}*:\n\n${linhas}\n\nEstimativa: *${R(totalEst)}*${obs?`\nObs.: ${obs}`:""}`;
+    const fone=(PUB.wa||"").replace(/\D/g,"");
+    const waNum=fone?(fone.length<=11?"55"+fone:fone):"";
+    CART=[];
+    saveCart();
+    delete window.altQtd;
+    bg.remove();
+    window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`,"_blank","noopener");
+  };
+}
+
+async function initCat(){
+  loadCart();
+  const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const {data}=await sb.from("formae3d_docs").select("data").eq("collection","cat_pub").eq("id","main").maybeSingle();
+  if(data&&data.data){
+    PUB={...PUB,...data.data,itens:Array.isArray(data.data.itens)?data.data.itens:[]};
+  }
+  document.getElementById("cNome").textContent=PUB.empresa||"Formaê 3D";
+  document.getElementById("cSlogan").textContent=PUB.slogan||"";
+  if(PUB.logo){
+    const lg=document.getElementById("cLogo");
+    lg.src=PUB.logo;
+    lg.style.display="block";
+  }
+  setOgMeta();
+  renderCats();
+  renderGrid();
+  renderCartBar();
+}
+
+initCat();
 </script></body></html>
