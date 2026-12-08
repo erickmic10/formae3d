@@ -20,7 +20,7 @@
   }
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:96px;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:136px;-webkit-font-smoothing:antialiased}
 .topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--sf) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--bd)}
 header{padding:12px 16px;max-width:1120px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px}
@@ -41,11 +41,13 @@ main{max-width:1120px;margin:0 auto;padding:16px}
 .tag{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sf2);border:1px solid var(--bd2);color:var(--tx)}
 .tag.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);border-color:color-mix(in srgb,var(--ok) 35%,transparent);color:var(--ok)}
 .price{font-size:18px;font-weight:700;color:var(--ac);margin-top:auto;padding-top:6px}
+.qty-box{display:inline-flex;align-items:center;background:var(--sf2);border:1px solid var(--bd2);border-radius:10px;padding:2px}
+.qty-num{display:inline-flex;align-items:center;justify-content:center;min-width:28px;padding:0 6px;font-weight:700;font-size:14px}
 .btn{border:0;background:var(--ac);color:#fff;border-radius:10px;padding:9px 13px;font:600 13.5px/1.2 inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
 .btn:hover{background:var(--ac2)}
 .btn.s{background:var(--sf2);color:var(--tx);border:1px solid var(--bd2)}
 .btn.w{background:#16a34a;color:#fff}
-.cart-bar{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:760px;margin:0 auto;background:var(--sf);border:1.5px solid var(--ac);border-radius:14px;padding:11px 15px;box-shadow:var(--sh-lg);display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:30}
+.cart-bar{position:fixed;left:12px;right:12px;bottom:calc(62px + env(safe-area-inset-bottom,0px));max-width:760px;margin:0 auto;background:var(--sf);border:1.5px solid var(--ac);border-radius:14px;padding:11px 15px;box-shadow:var(--sh-lg);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;z-index:30}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(2px);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
 .modal-card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:16px;max-width:460px;width:100%;box-shadow:var(--sh-lg)}
 label{display:block;font-size:12px;font-weight:600;color:var(--mu);margin:8px 0 4px}
@@ -134,7 +136,8 @@ function renderCat(){
     const fotos=Array.isArray(it.fotos)&&it.fotos.length?it.fotos:(it.foto?[it.foto]:[]);
     const minQ=Math.max(1,+it.minQtd||1);
     const qtdAtual=CART.get(it.id)||0;
-    const unit=precoUnitario(it,Math.max(minQ,qtdAtual||minQ));
+    const qtdExibida=qtdAtual>0?qtdAtual:minQ;
+    const unit=precoUnitario(it,qtdExibida);
     const descs=Array.isArray(it.descontos)?it.descontos:[];
     return `<div class="prod">
       ${fotos[0]?`<img class="prod-img" src="${esc(fotos[0])}" alt="${esc(it.nome)}">`:""}
@@ -148,13 +151,13 @@ function renderCat(){
         ${it.desc?`<div class="mu">${esc(it.desc)}</div>`:""}
         ${descs.length?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${descs.map(d=>`<span class="tag ok">≥ ${d.min}un: -${d.tipo==="pct"?d.val+"%":R(d.val)+"/un"}</span>`).join("")}</div>`:""}
         <div class="price">${(+it.preco||0)>0?`${R(unit)} / un`:`Sob consulta`}</div>
-        <div style="display:flex;gap:6px;margin-top:8px">
-          ${qtdAtual>0
-            ?`<button class="btn s" style="padding:7px 10px" onclick="alterarQtd('${esc(it.id)}',${minQ},-1)">−</button>
-              <span style="display:inline-flex;align-items:center;padding:0 8px;font-weight:700">${qtdAtual}</span>
-              <button class="btn" style="flex:1" onclick="alterarQtd('${esc(it.id)}',${minQ},1)">+ Adicionar</button>`
-            :`<button class="btn" style="flex:1" onclick="alterarQtd('${esc(it.id)}',${minQ},1)">Adicionar (${minQ}un)</button>`
-          }
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+          <div class="qty-box">
+            <button type="button" class="btn s" style="padding:6px 10px" onclick="alterarQtd('${esc(it.id)}',${minQ},-1)">−</button>
+            <span class="qty-num">${qtdExibida}</span>
+            <button type="button" class="btn s" style="padding:6px 10px" onclick="alterarQtd('${esc(it.id)}',${minQ},1)">+</button>
+          </div>
+          <button type="button" class="btn" style="flex:1" onclick="confirmarAdicionar('${esc(it.id)}',${minQ})">${qtdAtual>0?`No carrinho (${qtdAtual})`:"+ Adicionar"}</button>
         </div>
       </div>
     </div>`;
@@ -164,10 +167,15 @@ function renderCat(){
 
 function alterarQtd(id, minQ, delta){
   const cur=CART.get(id)||0;
-  let next=cur+delta*(cur===0?minQ:1);
-  if(next<minQ&&delta<0)next=0;
-  if(next<=0)CART.delete(id);
-  else CART.set(id,next);
+  let next=(cur>0?cur:minQ)+delta;
+  if(next<minQ)next=minQ;
+  CART.set(id,next);
+  renderCat();
+}
+
+function confirmarAdicionar(id, minQ){
+  const cur=CART.get(id)||0;
+  CART.set(id,cur>0?cur:minQ);
   renderCat();
 }
 
