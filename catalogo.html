@@ -1,284 +1,263 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Formaê 3D · Catálogo</title>
-<meta property="og:type" content="website">
-<meta property="og:title" content="Formaê 3D · Catálogo">
-<meta property="og:description" content="Transformando ideias em realidade. Peças impressas em 3D sob medida.">
-<meta property="og:image" content="">
+<title>Catálogo · Formaê 3D</title>
 <style>
 :root{
-  --bg:#f4f2ee;--sf:#ffffff;--sf2:#faf9f7;--tx:#181816;--mu:#63625c;--bd:#e2dfd7;
-  --ac:#e8590c;--ac-bg:rgba(232,89,12,.1);--ok:#2b8a3e
+  --bg:#efece6;--sf:#ffffff;--sf2:#f7f5f0;--sf3:#ebe7df;
+  --tx:#17181a;--mu:#5c6068;--bd:#dcd7cd;--bd2:#c8c2b6;
+  --ac:#d95f0e;--ac2:#b84d06;--ac-bg:rgba(217,95,14,.11);
+  --ok:#1f7a3d;--sh:0 2px 10px rgba(15,23,42,.05);--sh-lg:0 14px 34px rgba(15,23,42,.16);
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1115;--sf:#171a21;--sf2:#1e222b;--sf3:#262b36;
+    --tx:#f1f5f9;--mu:#9aa3b2;--bd:#2a303c;--bd2:#384152;
+    --ac:#f97316;--ac2:#ea580c;--ac-bg:rgba(249,115,22,.15);
+    --ok:#4ade80;--sh:0 2px 12px rgba(0,0,0,.35);--sh-lg:0 16px 36px rgba(0,0,0,.55);
+    color-scheme:dark
+  }
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:96px}
-header{max-width:1060px;margin:0 auto;padding:18px 16px 8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:96px;-webkit-font-smoothing:antialiased}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--sf) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--bd)}
+header{padding:12px 16px;max-width:1120px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px}
 .brand img{height:38px;max-width:140px;object-fit:contain;border-radius:8px}
-h1{margin:0;font-size:22px;letter-spacing:-.02em}
-.mu{color:var(--mu);font-size:13.5px}
-.wrap{max-width:1060px;margin:0 auto;padding:8px 16px}
-.cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.chip{border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:999px;padding:7px 14px;font:500 13.5px/1 inherit;cursor:pointer}
+h1{font-size:19px;margin:0;letter-spacing:-.02em}
+h1 b{color:var(--ac)}
+.mu{color:var(--mu);font-size:13px}
+main{max-width:1120px;margin:0 auto;padding:16px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.toolbar input,.toolbar select{padding:9px 12px;border:1px solid var(--bd2);border-radius:10px;background:var(--sf);color:var(--tx);font:inherit}
+.toolbar input{flex:1;min-width:200px}
+.chip{border:1px solid var(--bd2);background:var(--sf);color:var(--tx);border-radius:999px;padding:7px 14px;font:500 13px/1 inherit;cursor:pointer}
 .chip.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-.card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
-.gal{display:flex;gap:4px;height:185px;background:var(--sf2);overflow:hidden}
-.gal img{flex:1;min-width:0;width:100%;height:100%;object-fit:cover;cursor:pointer}
-.body{padding:14px}
-.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--ac-bg);color:var(--ac);margin-bottom:6px}
-.preco{font-size:18px;font-weight:700;color:var(--ac);margin-top:8px}
-.btn{border:0;background:var(--ac);color:#fff;border-radius:10px;padding:9px 14px;font:600 14px/1.2 inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.btn.s{background:var(--sf2);color:var(--tx);border:1px solid var(--bd)}
-.btn.w{background:#25d366;color:#052e16}
-.cart-bar{position:fixed;left:0;right:0;bottom:0;background:var(--sf);border-top:1px solid var(--bd);padding:12px 16px;z-index:20;box-shadow:0 -4px 18px rgba(0,0,0,.08)}
-.cart-inner{max-width:1060px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
-.modal-card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:18px;max-width:460px;width:100%;max-height:90vh;overflow-y:auto}
-label{display:block;font-size:12px;color:var(--mu);margin:8px 0 4px}
-input,textarea{width:100%;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;background:var(--sf2);color:var(--tx);font:inherit}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:14px}
+.prod{background:var(--sf);border:1px solid var(--bd);border-radius:14px;overflow:hidden;box-shadow:var(--sh);display:flex;flex-direction:column}
+.prod-img{width:100%;height:190px;object-fit:cover;background:var(--sf2);cursor:pointer}
+.prod-body{padding:13px;display:flex;flex-direction:column;gap:6px;flex:1}
+.tag{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sf2);border:1px solid var(--bd2);color:var(--tx)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);border-color:color-mix(in srgb,var(--ok) 35%,transparent);color:var(--ok)}
+.price{font-size:18px;font-weight:700;color:var(--ac);margin-top:auto;padding-top:6px}
+.btn{border:0;background:var(--ac);color:#fff;border-radius:10px;padding:9px 13px;font:600 13.5px/1.2 inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:hover{background:var(--ac2)}
+.btn.s{background:var(--sf2);color:var(--tx);border:1px solid var(--bd2)}
+.btn.w{background:#16a34a;color:#fff}
+.cart-bar{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:760px;margin:0 auto;background:var(--sf);border:1.5px solid var(--ac);border-radius:14px;padding:11px 15px;box-shadow:var(--sh-lg);display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:30}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(2px);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.modal-card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:16px;max-width:460px;width:100%;box-shadow:var(--sh-lg)}
+label{display:block;font-size:12px;font-weight:600;color:var(--mu);margin:8px 0 4px}
+input,textarea{width:100%;padding:9px 11px;border:1px solid var(--bd2);border-radius:10px;background:var(--sf2);color:var(--tx);font:inherit}
 </style></head><body>
-
-<header>
-  <div class="brand">
-    <img id="cLogo" style="display:none" alt="">
-    <div>
-      <h1 id="cNome">Formaê 3D</h1>
-      <div class="mu" id="cSlogan">Transformando ideias em realidade.</div>
-    </div>
-  </div>
-  <input id="cBusca" placeholder="Buscar produto…" style="max-width:240px" oninput="renderGrid()">
-</header>
-
-<div class="wrap">
-  <div class="cats" id="cCats"></div>
-  <div class="grid" id="cGrid"><span class="mu">Carregando catálogo…</span></div>
+<div class="topbar">
+  <header>
+    <div class="brand" id="brandBox"><h1>Formaê <b>3D</b></h1></div>
+    <div id="waTop"></div>
+  </header>
 </div>
 
-<div class="cart-bar">
-  <div class="cart-inner">
-    <div><b id="cartResumo">Carrinho vazio</b> <span class="mu" id="cartTotal"></span></div>
-    <button class="btn w" onclick="abrirCheckout()">Enviar pedido / WhatsApp</button>
+<main>
+  <div class="toolbar">
+    <input id="qBusca" placeholder="Buscar produto no catálogo..." oninput="renderCat()">
+    <select id="ordCat" onchange="renderCat()">
+      <option value="padrao">Ordenar: Padrão</option>
+      <option value="menor">Menor preço</option>
+      <option value="maior">Maior preço</option>
+      <option value="nome">Nome (A–Z)</option>
+    </select>
   </div>
+  <div class="toolbar" id="catsBar"></div>
+  <div class="grid" id="gridCat"><div class="mu">Carregando catálogo...</div></div>
+</main>
+
+<div class="cart-bar" id="cartBar" style="display:none">
+  <div><b id="cartResumo">0 item(ns)</b> · <span class="mu">Est.</span> <b id="cartTotal" style="color:var(--ac)">R$ 0,00</b></div>
+  <button class="btn" onclick="abrirCheckout()">Enviar pedido</button>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script>
 const SUPABASE_URL = "https://uondvxvghiweiuruqmwt.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_U0rZLXCqWPKQ3V2U6CpoYA_hXcyWDr_";
-const CART_KEY = "formae3d_cart_v1";
 
-let PUB = { empresa:"Formaê 3D", slogan:"Transformando ideias em realidade.", wa:"", logo:"", itens:[] };
-let catAtual = "Todas";
-let CART = [];
+const $=i=>document.getElementById(i);
+const R=n=>(+n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const phone=t=>{t=String(t||"").replace(/\D/g,"");return t.length<=11?"55"+t:t};
 
-const R = n => (+n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let PUB={empresa:"Formaê 3D",slogan:"",wa:"",logo:"",itens:[]};
+let catSel="Todas";
+let CART=new Map();
 
-function loadCart(){
-  try{
-    const raw=sessionStorage.getItem(CART_KEY);
-    CART=raw?JSON.parse(raw):[];
-    if(!Array.isArray(CART))CART=[];
-  }catch(e){CART=[]}
-}
-
-function saveCart(){
-  try{sessionStorage.setItem(CART_KEY,JSON.stringify(CART))}catch(e){}
-  renderCartBar();
-}
-
-function precoUnitEfetivo(item, qtd){
+function precoUnitario(item, qtd){
   const base=+item.preco||0;
   const q=Math.max(1,+qtd||1);
   const descs=Array.isArray(item.descontos)?item.descontos:[];
   let regra=null;
   for(const d of descs){if(q>=d.min)regra=d;}
   if(!regra)return base;
-  return regra.tipo==="pct"?base*(1-regra.val/100):Math.max(0,base-regra.val);
+  const u=regra.tipo==="pct"?base*(1-regra.val/100):Math.max(0,base-regra.val);
+  return Math.round(u*100)/100;
 }
 
-function addCart(itemId){
-  const it=PUB.itens.find(x=>x.id===itemId);
-  if(!it)return;
-  const minQ=Math.max(1,+it.minQtd||1);
-  const ex=CART.find(x=>x.id===itemId);
-  if(ex){ex.qtd+=1;}
-  else{CART.push({id:it.id,nome:it.nome,preco:+it.preco||0,minQtd:minQ,qtd:minQ});}
-  saveCart();
+function renderHeader(){
+  $("brandBox").innerHTML=`${PUB.logo?`<img src="${esc(PUB.logo)}" alt="">`:""}<div><h1>${esc(PUB.empresa||"Formaê 3D")}</h1>${PUB.slogan?`<div class="mu">${esc(PUB.slogan)}</div>`:""}</div>`;
+  $("waTop").innerHTML=PUB.wa?`<a class="btn w" href="https://wa.me/${phone(PUB.wa)}" target="_blank" rel="noopener">WhatsApp</a>`:"";
 }
 
-function renderCartBar(){
-  const qtdTotal=CART.reduce((a,x)=>a+(+x.qtd||0),0);
-  const valTotal=CART.reduce((a,x)=>{
-    const full=PUB.itens.find(i=>i.id===x.id)||{preco:x.preco};
-    return a+precoUnitEfetivo(full,x.qtd)*(+x.qtd||1);
-  },0);
-  document.getElementById("cartResumo").textContent=qtdTotal?`${qtdTotal} item(ns) no carrinho`:"Carrinho vazio";
-  document.getElementById("cartTotal").textContent=valTotal>0?`· Estimativa: ${R(valTotal)}`:"";
-}
+function renderCat(){
+  const busca=($("qBusca")?.value||"").trim().toLowerCase();
+  const ord=$("ordCat")?.value||"padrao";
+  const itens=Array.isArray(PUB.itens)?PUB.itens:[];
+  const cats=["Todas",...new Set(itens.map(x=>x.categoria||"Geral"))];
+  $("catsBar").innerHTML=cats.map(c=>`<button class="chip ${c===catSel?"on":""}" onclick="catSel='${esc(c)}';renderCat()">${esc(c)}</button>`).join("");
 
-function setOgMeta(){
-  const titulo=`${PUB.empresa||"Formaê 3D"} · Catálogo`;
-  const desc=PUB.slogan||"Peças impressas em 3D sob medida.";
-  const img=(PUB.itens.find(i=>i.foto)?.foto)||PUB.logo||"";
-  document.title=titulo;
-  const setM=(prop,val)=>{
-    const el=document.querySelector(`meta[property="${prop}"]`);
-    if(el&&val)el.setAttribute("content",val);
-  };
-  setM("og:title",titulo);
-  setM("og:description",desc);
-  if(img)setM("og:image",img);
-}
-
-function renderCats(){
-  const cats=["Todas",...new Set(PUB.itens.map(i=>i.categoria||"Geral"))];
-  document.getElementById("cCats").innerHTML=cats.map(c=>`<button class="chip ${catAtual===c?"on":""}" onclick="catAtual='${esc(c).replace(/'/g,"\\'")}';renderCats();renderGrid()">${esc(c)}</button>`).join("");
-}
-
-function renderGrid(){
-  const q=(document.getElementById("cBusca").value||"").trim().toLowerCase();
-  const list=PUB.itens.filter(it=>{
-    const okCat=catAtual==="Todas"||(it.categoria||"Geral")===catAtual;
-    const okBusca=!q||(it.nome||"").toLowerCase().includes(q)||(it.desc||"").toLowerCase().includes(q);
+  let lista=itens.filter(x=>{
+    const okCat=catSel==="Todas"||(x.categoria||"Geral")===catSel;
+    const okBusca=!busca||(x.nome||"").toLowerCase().includes(busca)||(x.desc||"").toLowerCase().includes(busca);
     return okCat&&okBusca;
   });
-  const grid=document.getElementById("cGrid");
-  if(!list.length){
-    grid.innerHTML=`<span class="mu">Nenhum produto encontrado.</span>`;
+
+  if(ord==="menor")lista.sort((a,b)=>(+a.preco||0)-(+b.preco||0));
+  if(ord==="maior")lista.sort((a,b)=>(+b.preco||0)-(+a.preco||0));
+  if(ord==="nome")lista.sort((a,b)=>(a.nome||"").localeCompare(b.nome||"","pt-BR"));
+
+  if(!lista.length){
+    $("gridCat").innerHTML=`<div class="mu">Nenhum item encontrado no catálogo.</div>`;
+    renderCartBar();
     return;
   }
-  grid.innerHTML=list.map(it=>{
-    const imgs=Array.isArray(it.fotos)&&it.fotos.length?it.fotos:(it.foto?[it.foto]:[]);
+
+  $("gridCat").innerHTML=lista.map(it=>{
+    const fotos=Array.isArray(it.fotos)&&it.fotos.length?it.fotos:(it.foto?[it.foto]:[]);
     const minQ=Math.max(1,+it.minQtd||1);
-    return `<div class="card">
-      <div>
-        ${imgs.length?`<div class="gal">${imgs.map(src=>`<img src="${esc(src)}" alt="" onclick="verFoto(this.src)">`).join("")}</div>`:""}
-        <div class="body">
+    const qtdAtual=CART.get(it.id)||0;
+    const unit=precoUnitario(it,Math.max(minQ,qtdAtual||minQ));
+    const descs=Array.isArray(it.descontos)?it.descontos:[];
+    return `<div class="prod">
+      ${fotos[0]?`<img class="prod-img" src="${esc(fotos[0])}" alt="${esc(it.nome)}">`:""}
+      <div class="prod-body">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
           <span class="tag">${esc(it.categoria||"Geral")}</span>
-          <b>${esc(it.nome)}</b>
-          ${it.desc?`<div class="mu" style="margin-top:4px">${esc(it.desc)}</div>`:""}
-          <div class="mu" style="margin-top:6px">${it.prazo?`⏱️ ${esc(it.prazo)} · `:""}Mín.: ${minQ} un</div>
-          <div class="preco">${(+it.preco)>0?R(it.preco):"Sob consulta"}</div>
+          ${it.prazo?`<span class="tag">${esc(it.prazo)}</span>`:""}
+          ${minQ>1?`<span class="tag">Mín. ${minQ}un</span>`:""}
         </div>
-      </div>
-      <div class="body" style="padding-top:0">
-        <button class="btn" style="width:100%" onclick="addCart('${esc(it.id).replace(/'/g,"\\'")}')">+ Adicionar ao pedido</button>
+        <b>${esc(it.nome)}</b>
+        ${it.desc?`<div class="mu">${esc(it.desc)}</div>`:""}
+        ${descs.length?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${descs.map(d=>`<span class="tag ok">≥ ${d.min}un: -${d.tipo==="pct"?d.val+"%":R(d.val)+"/un"}</span>`).join("")}</div>`:""}
+        <div class="price">${(+it.preco||0)>0?`${R(unit)} / un`:`Sob consulta`}</div>
+        <div style="display:flex;gap:6px;margin-top:8px">
+          ${qtdAtual>0
+            ?`<button class="btn s" style="padding:7px 10px" onclick="alterarQtd('${esc(it.id)}',${minQ},-1)">−</button>
+              <span style="display:inline-flex;align-items:center;padding:0 8px;font-weight:700">${qtdAtual}</span>
+              <button class="btn" style="flex:1" onclick="alterarQtd('${esc(it.id)}',${minQ},1)">+ Adicionar</button>`
+            :`<button class="btn" style="flex:1" onclick="alterarQtd('${esc(it.id)}',${minQ},1)">Adicionar (${minQ}un)</button>`
+          }
+        </div>
       </div>
     </div>`;
   }).join("");
+  renderCartBar();
 }
 
-function verFoto(src){
-  const bg=document.createElement("div");
-  bg.className="modal-bg";
-  bg.innerHTML=`<div class="modal-card"><img src="${esc(src)}" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:8px"><div class="row"><button class="btn s" id="fCls">Fechar</button></div></div>`;
-  document.body.appendChild(bg);
-  bg.querySelector("#fCls").onclick=()=>bg.remove();
-  bg.onclick=ev=>{if(ev.target===bg)bg.remove()};
+function alterarQtd(id, minQ, delta){
+  const cur=CART.get(id)||0;
+  let next=cur+delta*(cur===0?minQ:1);
+  if(next<minQ&&delta<0)next=0;
+  if(next<=0)CART.delete(id);
+  else CART.set(id,next);
+  renderCat();
+}
+
+function resumoCarrinho(){
+  const itens=[];
+  let total=0, pecas=0;
+  for(const [id,qtd] of CART.entries()){
+    const it=(PUB.itens||[]).find(x=>x.id===id);
+    if(!it)continue;
+    const u=precoUnitario(it,qtd);
+    const sub=u*qtd;
+    total+=sub;
+    pecas+=qtd;
+    itens.push({id,nome:it.nome,qtd,unit:u,subtotal:sub});
+  }
+  return {itens,total,pecas};
+}
+
+function renderCartBar(){
+  const {itens,total}=resumoCarrinho();
+  const bar=$("cartBar");
+  if(!itens.length){bar.style.display="none";return;}
+  bar.style.display="flex";
+  $("cartResumo").textContent=`${itens.length} produto(s)`;
+  $("cartTotal").textContent=R(total);
 }
 
 function abrirCheckout(){
-  if(!CART.length)return alert("Adicione pelo menos um item ao carrinho.");
+  const {itens,total}=resumoCarrinho();
+  if(!itens.length)return;
   const bg=document.createElement("div");
   bg.className="modal-bg";
   bg.innerHTML=`<div class="modal-card">
-    <h2 style="margin:0 0 8px">Enviar pedido</h2>
-    <div id="ckItens"></div>
-    <label>Seu nome</label><input id="ckNome" required placeholder="Ex: João Silva">
-    <label>Seu WhatsApp (opcional)</label><input id="ckTel" inputmode="tel" placeholder="Ex: 84999999999">
-    <label>Observações / cor / personalização</label><textarea id="ckObs" rows="2" placeholder="Ex: Quero na cor preta"></textarea>
-    <input id="ckHp" type="text" style="display:none" tabindex="-1" autocomplete="off">
-    <div class="row">
-      <button class="btn w" id="ckSend">Registrar e abrir WhatsApp</button>
-      <button class="btn s" id="ckClose">Fechar</button>
+    <h2 style="margin:0 0 6px">Finalizar solicitação</h2>
+    <div class="mu">${itens.map(i=>`${i.qtd}x <b>${esc(i.nome)}</b> (${R(i.subtotal)})`).join("<br>")}</div>
+    <div style="margin-top:8px;font-weight:700;color:var(--ac)">Subtotal estimado: ${R(total)}</div>
+    <label>Seu nome</label><input id="ckNome" placeholder="Ex: Maria">
+    <label>WhatsApp (DDD+número)</label><input id="ckTel" inputmode="tel" placeholder="Ex: 84999999999">
+    <label>Observações / cores desejadas</label><textarea id="ckObs" rows="2" placeholder="Ex: Quero na cor branca ou preta"></textarea>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button class="btn" id="ckEnv">Enviar pedido</button>
+      <button class="btn s" id="ckFec">Cancelar</button>
     </div>
   </div>`;
   document.body.appendChild(bg);
-
-  function paintCk(){
-    let total=0;
-    document.getElementById("ckItens").innerHTML=CART.map((x,idx)=>{
-      const full=PUB.itens.find(i=>i.id===x.id)||{preco:x.preco};
-      const unit=precoUnitEfetivo(full,x.qtd);
-      const sub=unit*(+x.qtd||1);
-      total+=sub;
-      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd)">
-        <div><b>${esc(x.nome)}</b><div class="mu">${x.qtd}x · ${R(sub)}</div></div>
-        <div class="row" style="margin:0">
-          <button type="button" class="btn s" style="padding:4px 8px" onclick="altQtd(${idx},-1)">−</button>
-          <button type="button" class="btn s" style="padding:4px 8px" onclick="altQtd(${idx},1)">+</button>
-        </div>
-      </div>`;
-    }).join("")+`<div style="margin-top:8px;font-weight:700">Estimativa total: ${R(total)}</div>`;
-  }
-
-  window.altQtd=(idx,delta)=>{
-    const minQ=Math.max(1,+CART[idx].minQtd||1);
-    const next=(+CART[idx].qtd||1)+delta;
-    if(next<minQ){CART.splice(idx,1);}else{CART[idx].qtd=next;}
-    saveCart();
-    if(!CART.length){bg.remove();return;}
-    paintCk();
-  };
-
-  paintCk();
-  bg.querySelector("#ckClose").onclick=()=>{delete window.altQtd;bg.remove()};
-  bg.querySelector("#ckSend").onclick=async()=>{
-    const cli=(document.getElementById("ckNome").value||"").trim();
-    const tel=(document.getElementById("ckTel").value||"").trim();
-    const obs=(document.getElementById("ckObs").value||"").trim();
-    const hp=(document.getElementById("ckHp").value||"").trim();
+  bg.querySelector("#ckFec").onclick=()=>bg.remove();
+  bg.onclick=ev=>{if(ev.target===bg)bg.remove()};
+  bg.querySelector("#ckEnv").onclick=async()=>{
+    const cli=(bg.querySelector("#ckNome").value||"").trim();
+    const tel=(bg.querySelector("#ckTel").value||"").trim();
+    const obs=(bg.querySelector("#ckObs").value||"").trim();
     if(!cli)return alert("Informe seu nome.");
-    if(hp)return;
-
-    const totalEst=CART.reduce((a,x)=>{
-      const full=PUB.itens.find(i=>i.id===x.id)||{preco:x.preco};
-      return a+precoUnitEfetivo(full,x.qtd)*(+x.qtd||1);
-    },0);
-
+    const id="ped_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    const payload={
+      id,
+      criadoEm:new Date().toISOString(),
+      cli,
+      tel,
+      obs,
+      itens,
+      totalEst:total
+    };
     const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-    await sb.from("formae3d_docs").insert({
+    const {error}=await sb.from("formae3d_docs").insert({
       collection:"ped_pub",
-      id:uid(),
-      data:{cli,tel,obs,itens:CART,totalEst,honeypot:"",criadoEm:new Date().toISOString()}
+      id,
+      data:payload,
+      updated_at:new Date().toISOString()
     });
-
-    const linhas=CART.map(x=>`- ${x.qtd}x *${x.nome}*`).join("\n");
-    const msg=`Olá! Tudo bem? 👋\n\nSou *${cli}* e gostaria de pedir pelo catálogo da *${PUB.empresa||"Formaê 3D"}*:\n\n${linhas}\n\nEstimativa: *${R(totalEst)}*${obs?`\nObs.: ${obs}`:""}`;
-    const fone=(PUB.wa||"").replace(/\D/g,"");
-    const waNum=fone?(fone.length<=11?"55"+fone:fone):"";
-    CART=[];
-    saveCart();
-    delete window.altQtd;
+    if(error){
+      console.error(error);
+      alert("Não foi possível enviar o pedido agora. Tente pelo WhatsApp.");
+      return;
+    }
+    CART.clear();
     bg.remove();
-    window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`,"_blank","noopener");
+    renderCat();
+    alert("Pedido enviado! A equipe da Formaê 3D recebeu sua solicitação.");
   };
 }
 
 async function initCat(){
-  loadCart();
+  if(!window.supabase)return;
   const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
   const {data}=await sb.from("formae3d_docs").select("data").eq("collection","cat_pub").eq("id","main").maybeSingle();
   if(data&&data.data){
-    PUB={...PUB,...data.data,itens:Array.isArray(data.data.itens)?data.data.itens:[]};
+    PUB={...PUB,...data.data};
   }
-  document.getElementById("cNome").textContent=PUB.empresa||"Formaê 3D";
-  document.getElementById("cSlogan").textContent=PUB.slogan||"";
-  if(PUB.logo){
-    const lg=document.getElementById("cLogo");
-    lg.src=PUB.logo;
-    lg.style.display="block";
-  }
-  setOgMeta();
-  renderCats();
-  renderGrid();
-  renderCartBar();
+  renderHeader();
+  renderCat();
 }
-
 initCat();
 </script></body></html>
