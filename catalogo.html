@@ -29,33 +29,24 @@ body{
   overflow-x:hidden
 }
 body::before,body::after{
-  content:"";
-  position:fixed;
-  pointer-events:none;
-  z-index:0;
-  border-radius:999px;
-  filter:blur(28px)
+  content:"";position:fixed;pointer-events:none;z-index:0;border-radius:999px;filter:blur(28px)
 }
 body::before{
   width:220px;height:220px;top:76px;right:-70px;
-  background:var(--euc-bg);
-  border:1px solid rgba(122,139,116,.2)
+  background:var(--euc-bg);border:1px solid rgba(122,139,116,.2)
 }
 body::after{
   width:240px;height:240px;bottom:90px;left:-80px;
-  background:var(--wood-bg);
-  border:1px solid rgba(200,169,142,.24)
+  background:var(--wood-bg);border:1px solid rgba(200,169,142,.24)
 }
 .topbar{
   position:sticky;top:env(safe-area-inset-top,0px);z-index:20;
   background:color-mix(in srgb,var(--sf) 90%,transparent);
-  backdrop-filter:blur(10px);
-  border-bottom:1px solid var(--bd)
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--bd)
 }
 .topbar::after{
   content:"";display:block;height:2px;
-  background:linear-gradient(90deg,var(--wood),var(--euc),var(--wood));
-  opacity:.55
+  background:linear-gradient(90deg,var(--wood),var(--euc),var(--wood));opacity:.55
 }
 header{padding:12px 16px;max-width:1120px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px}
@@ -71,14 +62,21 @@ main{max-width:1120px;margin:0 auto;padding:16px;position:relative;z-index:1}
 .chip{border:1px solid var(--bd);background:var(--sf);color:var(--mu);border-radius:999px;padding:7px 14px;font:500 13px/1 inherit;cursor:pointer;transition:.15s ease}
 .chip:hover{border-color:var(--euc);color:var(--tx)}
 .chip.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:14px;align-items:start}
 .prod{background:var(--sf);border:1px solid var(--bd);border-radius:14px;overflow:hidden;box-shadow:var(--sh);display:flex;flex-direction:column;transition:transform .16s ease,box-shadow .16s ease}
 .prod:hover{transform:translateY(-2px);box-shadow:var(--sh-lg)}
 .prod-img{width:100%;height:190px;object-fit:cover;background:var(--sf2);cursor:pointer;border-bottom:1px solid var(--bd)}
-.prod-body{padding:14px;display:flex;flex-direction:column;gap:7px;flex:1}
+.prod-body{padding:14px;display:flex;flex-direction:column;gap:7px}
 .prod-title{font-size:16px;font-weight:700;color:var(--tx);letter-spacing:-.01em}
 .tag{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--sf2);border:1px solid var(--bd);color:var(--mu)}
-.desc-list{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.grad-btn{
+  align-self:flex-start;margin-top:2px;
+  border:1px solid rgba(122,139,116,.45);background:var(--euc-bg);color:var(--tx);
+  border-radius:999px;padding:5px 11px;font:600 12px/1.15 inherit;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;transition:.15s ease
+}
+.grad-btn:hover,.grad-btn.open{background:var(--euc);color:#fff;border-color:var(--euc)}
+.desc-list{display:flex;flex-direction:column;gap:5px;margin-top:2px}
 .desc-pill{
   font-size:12px;line-height:1.35;font-weight:500;
   padding:6px 10px;border-radius:10px;
@@ -86,7 +84,7 @@ main{max-width:1120px;margin:0 auto;padding:16px;position:relative;z-index:1}
   color:var(--tx)
 }
 .desc-pill b{color:var(--ok);font-weight:700}
-.price{font-size:18px;font-weight:700;color:var(--tx);margin-top:auto;padding-top:8px}
+.price{font-size:18px;font-weight:700;color:var(--tx);margin-top:6px}
 .price span.unit-lbl{font-size:13px;font-weight:600;color:var(--mu)}
 .qty-box{display:inline-flex;align-items:center;background:var(--sf2);border:1px solid var(--bd);border-radius:10px;padding:2px}
 .qty-num{display:inline-flex;align-items:center;justify-content:center;min-width:28px;padding:0 6px;font-weight:700;font-size:14px;color:var(--tx)}
@@ -148,6 +146,7 @@ const phone=t=>{t=String(t||"").replace(/\D/g,"");return t.length<=11?"55"+t:t};
 let PUB={empresa:"Formaê 3D",slogan:"",wa:"",logo:"",itens:[]};
 let catSel="Todas";
 let CART=new Map();
+let OPEN_GRAD=new Set();
 
 function precoUnitario(item, qtd){
   const base=+item.preco||0;
@@ -163,6 +162,12 @@ function precoUnitario(item, qtd){
 function fraseFaixaUnidade(item, regra){
   const precoFinal=precoUnitario(item,regra.min);
   return `A partir de ${regra.min} unidades, sai <b>${R(precoFinal)}</b> a unidade`;
+}
+
+function toggleGrad(id){
+  if(OPEN_GRAD.has(id))OPEN_GRAD.delete(id);
+  else OPEN_GRAD.add(id);
+  renderCat();
 }
 
 function renderHeader(){
@@ -200,6 +205,8 @@ function renderCat(){
     const qtdExibida=qtdAtual>0?qtdAtual:minQ;
     const unit=precoUnitario(it,qtdExibida);
     const descs=Array.isArray(it.descontos)?it.descontos:[];
+    const hasGrad=descs.length>0;
+    const isOpen=OPEN_GRAD.has(it.id);
     return `<div class="prod">
       ${fotos[0]?`<img class="prod-img" src="${esc(fotos[0])}" alt="${esc(it.nome)}">`:""}
       <div class="prod-body">
@@ -210,7 +217,12 @@ function renderCat(){
         </div>
         <div class="prod-title">${esc(it.nome)}</div>
         ${it.desc?`<div class="mu">${esc(it.desc)}</div>`:""}
-        ${descs.length?`<div class="desc-list">${descs.map(d=>`<div class="desc-pill">${fraseFaixaUnidade(it,d)}</div>`).join("")}</div>`:""}
+        ${hasGrad?`
+          <button type="button" class="grad-btn${isOpen?" open":""}" onclick="toggleGrad('${esc(it.id)}')">
+            <span>Desconto gradativo</span><span>${isOpen?"▲":"▼"}</span>
+          </button>
+          ${isOpen?`<div class="desc-list">${descs.map(d=>`<div class="desc-pill">${fraseFaixaUnidade(it,d)}</div>`).join("")}</div>`:""}
+        `:""}
         <div class="price">${(+it.preco||0)>0?`${R(unit)} <span class="unit-lbl">/ un</span>`:`Sob consulta`}</div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
           <div class="qty-box">
