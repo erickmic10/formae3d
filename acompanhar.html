@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Acompanhe seu pedido</title>
+<style>body{margin:0;background:#172033;color:#17181a;font:15px/1.5 system-ui,sans-serif;padding:16px}main{max-width:460px;margin:24px auto;background:#fff;border-radius:14px;padding:22px}h1{font-size:20px;margin:0 0 4px}.st{font-size:18px;font-weight:700;color:#b84d06}.bar{height:12px;background:#ebe7df;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:repeating-linear-gradient(0deg,#d95f0e 0 2px,#b84d06 2px 3px)}p{margin:12px 0 4px}a{display:block;text-align:center;background:#16a34a;color:#fff;border-radius:10px;padding:11px;margin-top:18px;text-decoration:none;font-weight:600}small{color:#5c6068}</style></head><body><main id="v">Carregando…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script>
+const sb=supabase.createClient("https://uondvxvghiweiuruqmwt.supabase.co","sb_publishable_U0rZLXCqWPKQ3V2U6CpoYA_hXcyWDr_"),token=new URLSearchParams(location.search).get("p"),$=document.getElementById("v");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const ST={fila:"Na fila de produção",imp:"Imprimindo",pronto:"Pronto para retirada/entrega",ent:"Entregue",cancelado:"Cancelado",reembolsado:"Reembolsado"};
+async function load(){
+  const {data:d,error}=await sb.rpc("formae3d_track",{t:token||""});
+  if(error){$.textContent="Não foi possível carregar agora. Tente novamente em instantes.";return}
+  if(!d){$.textContent="Pedido não encontrado. Confira o link recebido.";return}
+  $.innerHTML=`<h1>${esc(d.empresa)}</h1><div>Olá, ${esc(d.cli)}! Pedido ${d.num?"#"+esc(d.num):""}</div><p class="st">${ST[d.status]||""}</p>${d.previsao&&["fila","imp"].includes(d.status)?`<div>Previsão: ${esc(d.previsao.split("-").reverse().join("/"))}</div>`:""}${d.itens.map(x=>`<p>${esc(x.nome)} <small>${+x.feitas} de ${+x.qtd}</small></p><div class="bar"><i style="width:${Math.round(x.feitas/x.qtd*100)}%"></i></div>`).join("")}${d.wa?`<a href="https://wa.me/55${String(d.wa).replace(/\D/g,"").replace(/^55(?=\d{10})/,"")}">Falar no WhatsApp</a>`:""}<p><small>Atualizado em ${new Date(d.atualizado).toLocaleString("pt-BR")}</small></p>`;
+}
+load();setInterval(load,60000);
+</script></body></html>
