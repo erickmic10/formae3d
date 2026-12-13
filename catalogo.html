@@ -77,6 +77,9 @@ footer{padding-top:24px!important}
 .grid{grid-template-columns:repeat(2,1fr);gap:12px}
 .prod-body{padding:12px;gap:6px}.prod-title{font-size:14.5px}.mu{font-size:13px}.price{font-size:19px;margin-bottom:10px}.price span{display:block;font-size:12px;margin-top:2px}
 .row{flex-direction:column}.qty-box{justify-content:space-between}.qty-box button{flex:0 0 44px}.btn{padding:0 12px}}
+.pop{max-height:92vh;overflow-y:auto}.pop-x{float:right;margin-bottom:8px}.pop-img{width:100%;max-height:55vh;object-fit:contain;border-radius:14px;clear:both}
+.pop-th{display:flex;gap:8px;margin-top:8px}.pop-th img{width:56px;height:56px;object-fit:cover;border-radius:8px;cursor:pointer}
+.op{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #ccc;border-radius:999px;padding:9px 14px;margin:6px 0;cursor:pointer}.op input{width:auto;margin:0 6px 0 0}.op:has(:checked){border:2px solid currentColor}
 </style></head><body>
 <div class="topbar">
   <header>
@@ -197,14 +200,14 @@ function renderCat(){
     const hasGrad=descs.length>0;
     const isOpen=OPEN_GRAD.has(it.id);
     return `<article class="prod">
-      <img class="prod-img${fotos[0]?"":" vazio"}" src="${fotos[0]?esc(fotos[0]):LOGO_IC}" alt="${esc(it.nome)}" loading="lazy">
+      <img onclick="abrirProd('${esc(it.id)}')" style="cursor:zoom-in" class="prod-img${fotos[0]?"":" vazio"}" src="${fotos[0]?esc(fotos[0]):LOGO_IC}" alt="${esc(it.nome)}" loading="lazy">
       <div class="prod-body">
         <div class="meta"><span>${esc(it.categoria||"Geral")}</span>${it.prazo?`<span>Prazo: ${esc(it.prazo)}</span>`:""}</div>
-        <h2 class="prod-title">${esc(it.nome)}</h2>
+        <h2 class="prod-title" style="cursor:pointer" onclick="abrirProd('${esc(it.id)}')">${esc(it.nome)}</h2>
         ${it.desc?`<div class="mu">${esc(it.desc)}</div>`:""}
         ${hasGrad?`<button type="button" class="grad-btn" aria-expanded="${isOpen}" onclick="toggleGrad('${esc(it.id)}')">Desconto por quantidade ${isOpen?"▲":"▼"}</button>
           ${isOpen?`<div class="desc-list">${descs.map(d=>`<div>${fraseFaixaUnidade(it,d)}</div>`).join("")}</div>`:""}`:""}
-        <div class="buy">
+        ${it.tamanhos?.length?`<div class="buy"><div class="mu">${it.tamanhos.length} opções disponíveis</div><div class="price"><span>A partir de</span> ${R(it.preco)}</div><button type="button" class="btn" style="width:100%" onclick="abrirProd('${esc(it.id)}')">${[...CART.keys()].some(k=>k.startsWith(it.id+"|"))?"No carrinho ✓ · Ver produto":"Ver produto"}</button></div>`:`<div class="buy">
           <div class="price">${(+it.preco||0)>0?`${R(unit)} <span>por unidade${minQ>1?`, mínimo de ${minQ}`:""}</span>`:`Sob consulta`}</div>
           <div class="row">
             <div class="qty-box">
@@ -214,7 +217,7 @@ function renderCat(){
             </div>
             <button type="button" class="btn${qtdAtual>0?" on":""}" style="flex:1" onclick="confirmarAdicionar('${esc(it.id)}',${minQ})">${qtdAtual>0?"No carrinho ✓":"Adicionar"}</button>
           </div>
-        </div>
+        </div>`}
       </div>
     </article>`;
   }).join("");
@@ -235,17 +238,54 @@ function confirmarAdicionar(id, minQ){
   renderCat();
 }
 
+// chave do carrinho: "id" ou "id|tamanho"
+function itemDe(key){
+  const [id,k]=String(key).split("|"),it=(PUB.itens||[]).find(x=>x.id===id);
+  if(!it||!it.tamanhos?.length)return k===undefined?it:null;
+  const t=it.tamanhos[+k];
+  return t?{...it,preco:t.preco,nome:`${it.nome} (${t.nome})`}:null;
+}
+function abrirProd(id){
+  const it=(PUB.itens||[]).find(x=>x.id===id);
+  if(!it)return;
+  const fotos=it.fotos?.length?it.fotos:(it.foto?[it.foto]:[]),t=it.tamanhos||[],min=Math.max(1,+it.minQtd||1);
+  const bg=document.createElement("div");bg.className="modal-bg";
+  bg.innerHTML=`<div class="modal-card pop" role="dialog" aria-modal="true" aria-label="${esc(it.nome)}">
+    <button type="button" class="btn s pop-x">Fechar</button>
+    <img class="pop-img" src="${fotos[0]?esc(fotos[0]):LOGO_IC}" alt="${esc(it.nome)}">
+    ${fotos.length>1?`<div class="pop-th">${fotos.map(f=>`<img src="${esc(f)}" alt="Outra foto">`).join("")}</div>`:""}
+    <h2>${esc(it.nome)}</h2><div class="price pop-pr"></div>
+    ${t.length?`<div class="mu">Escolha uma opção</div>${t.map((x,k)=>`<label class="op"><span><input type="radio" name="tam" value="${k}"${k?"":" checked"}> ${esc(x.nome)}</span><b>${R(x.preco)}</b></label>`).join("")}`:""}
+    ${it.desc?`<p>${esc(it.desc)}</p>`:""}${it.prazo?`<div class="mu">Prazo: ${esc(it.prazo)}</div>`:""}
+    <div class="desc-list pop-desc"></div>
+    <label>Quantidade${min>1?` (mínimo ${min})`:""}</label><input class="pop-q" type="number" min="${min}" value="${min}">
+    <button type="button" class="btn pop-add" style="width:100%;margin-top:10px">Adicionar ao pedido</button></div>`;
+  document.body.appendChild(bg);
+  const q=s=>bg.querySelector(s),key=()=>t.length?`${id}|${q("[name=tam]:checked").value}`:id,qtd=()=>Math.max(min,Math.round(+q(".pop-q").value)||min);
+  const up=()=>{
+    const i=itemDe(key()),n=CART.get(key());
+    q(".pop-pr").innerHTML=+i.preco>0?`${R(precoUnitario(i,qtd()))} <span>por unidade · total ${R(precoUnitario(i,qtd())*qtd())}</span>`:"Sob consulta";
+    q(".pop-desc").innerHTML=+i.preco>0?(i.descontos||[]).map(d=>`<div>${fraseFaixaUnidade(i,d)}</div>`).join(""):"";
+    q(".pop-add").textContent=n?`Atualizar (${n} no carrinho)`:"Adicionar ao pedido";
+  };
+  bg.oninput=up;up();
+  bg.querySelectorAll(".pop-th img").forEach(m=>m.onclick=()=>q(".pop-img").src=m.src);
+  q(".pop-x").onclick=()=>bg.remove();
+  bg.onclick=e=>{if(e.target===bg)bg.remove()};
+  q(".pop-add").onclick=()=>{CART.set(key(),qtd());bg.remove();renderCat()};
+}
+
 function resumoCarrinho(){
   const itens=[];
   let total=0, pecas=0;
   for(const [id,qtd] of CART.entries()){
-    const it=(PUB.itens||[]).find(x=>x.id===id);
+    const it=itemDe(id);
     if(!it)continue;
     const u=precoUnitario(it,qtd);
     const sub=u*qtd;
     total+=sub;
     pecas+=qtd;
-    itens.push({id,nome:it.nome,qtd,unit:u,subtotal:sub});
+    itens.push({id,nome:it.nome,qtd,unit:u,preco:u,subtotal:sub});
   }
   return {itens,total,pecas};
 }
@@ -266,7 +306,7 @@ function abrirCheckout(){
   bg.className="modal-bg";
   bg.innerHTML=`<div class="modal-card">
     <h2 style="margin:0 0 6px">Finalizar solicitação</h2>
-    <div class="mu">${itens.map(i=>`${i.qtd}x <b>${esc(i.nome)}</b> (${R(i.subtotal)})`).join("<br>")}</div>
+    <div class="mu">${itens.map(i=>`${i.qtd}x <b>${esc(i.nome)}</b> (${R(i.subtotal)}) <button type="button" class="btn s rm" data-k="${esc(i.id)}" aria-label="Remover">✕</button>`).join("<br>")}</div>
     <div style="margin-top:8px;font-weight:700;color:var(--ink)">Subtotal estimado: ${R(total)}</div>
     <label>Seu nome</label><input id="ckNome" placeholder="Ex: Maria">
     <label>WhatsApp (DDD+número)</label><input id="ckTel" inputmode="tel" placeholder="Ex: 84999999999">
@@ -278,6 +318,7 @@ function abrirCheckout(){
   </div>`;
   document.body.appendChild(bg);
   bg.querySelector("#ckFec").onclick=()=>bg.remove();
+  bg.querySelectorAll(".rm").forEach(b=>b.onclick=()=>{CART.delete(b.dataset.k);bg.remove();renderCat();abrirCheckout()});
   bg.onclick=ev=>{if(ev.target===bg)bg.remove()};
   bg.querySelector("#ckEnv").onclick=async()=>{
     const cli=(bg.querySelector("#ckNome").value||"").trim();
