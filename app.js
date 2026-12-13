@@ -1627,8 +1627,8 @@ const fopt=sel=>{
 function st(i,s){const o=S.orc.find(x=>x.id===i);o.st=s;put("orc",o);V.orc()}
 function sendOrc(i){const o=S.orc.find(x=>x.id===i);if(!pronto(o))return alert("Complete o orçamento (filamento e valor) antes de enviar.");wa(o.tel,msgOrc(o))}
 
-const crowsHtml=()=>crows.map((r,i)=>`<div class="row" style="margin:6px 0"><div style="flex:2;min-width:150px"><select onchange="crows[${i}].fil=this.value;cv()">${fopt(r.fil)}</select></div><div style="flex:1;min-width:100px"><input type="number" placeholder="g por peça" value="${r.peso}" oninput="crows[${i}].peso=+this.value;cv()"></div>${crows.length>1?`<button class="btn d m" onclick="crows.splice(${i},1);renderCrows();cv()">✕</button>`:""}</div>`).join("");
-function renderCrows(){$("crows").innerHTML=crowsHtml()}
+const crowsHtml=()=>crows.map((r,i)=>`<div class="row" style="margin:6px 0"><div style="flex:1;min-width:150px"><select onchange="crows[${i}].fil=this.value;renderCtam()">${fopt(r.fil)}</select></div>${crows.length>1?`<button class="btn d m" onclick="crows.splice(${i},1);ctam.forEach(t=>t.pesos.splice(${i},1));renderCrows();renderCtam()">✕</button>`:""}</div>`).join("");
+function renderCrows(){$("crows").innerHTML=crowsHtml();crows.forEach((r,i)=>{const e=$("crows").querySelectorAll("select")[i];r.fil=e.value})}
 
 function renderCdescs(){
   const box=$("cdescs");
@@ -1683,6 +1683,8 @@ const cdat=()=>({
 
 function cv(){
   if(!$("cs"))return;
+  $("cs").style.display=ctam.length>1?"none":"";
+  ctam.forEach((t,i)=>{const e=$("sug"+i);if(e){const b=calcTam(t);e.textContent=`Custo ${R(b.custo)} · sugerido ${R(b.total)}`}});
   const d=cdat();
   const mat=d.itens.reduce((a,i)=>a+cpg(F(i.fil))*i.peso,0);
   const maq=horaCusto()*d.horas;
@@ -1725,12 +1727,13 @@ V.cat=()=>{
   <div><label>Categoria</label><input id="ccat" value="${esc(c.categoria||"Geral")}" placeholder="Ex: Chaveiros, Miniaturas, Decoração"></div>
   <div><label>Prazo de produção</label><input id="cprazo" value="${esc(c.prazo||"")}" placeholder="Ex: 2 a 4 dias úteis"></div>
   <div><label>Pedido mínimo (un)</label><input id="cmin" type="number" min="1" value="${esc(c.minQtd||1)}"></div>
-  <div><label>Preço unitário de venda (R$) · vazio = sugerido</label><input id="cp" type="number" step="0.01" value="${c.preco||""}" oninput="cv()"></div>
+  <input id="cp" type="hidden" value="${c.preco||""}">
 </div>
 <label style="margin-top:8px">Descrição</label><textarea id="cd" rows="2">${esc(c.desc||"")}</textarea>
 <label style="margin-top:8px">Filamentos por peça</label><div id="crows"></div><button type="button" class="btn s m" onclick="crows.push({fil:'',peso:''});renderCrows()">+ outro filamento</button>
+<div class="card-sub"><div class="pp-h"><b>Tamanho, preço, gramas e horas</b><button type="button" class="btn s m" onclick="ctam.push({nome:'',preco:'',pesos:[],horas:''});renderCtam()">+ tamanho</button></div><p class="mu">Peça de tamanho único: preencha só a primeira linha (o nome é opcional). Preço vazio usa o sugerido.</p><div id="ctam"></div></div>
 <div class="grid" style="margin-top:10px">
-  <div><label>Horas de impressão</label><input id="ch" type="number" step="0.1" value="${c.horas||""}" oninput="cv()"></div>
+  <input id="ch" type="hidden" value="${c.horas||""}">
   <div><label>Embalagem (R$/un)</label><input id="cemb" type="number" step="0.01" min="0" value="${esc(embInit)}" oninput="cv()"></div>
   <div><label>Extras (R$/un)</label><input id="ce" type="number" step="0.01" value="${c.extras||0}" oninput="cv()"></div>
   <div><label>Fotos do produto (até 3)</label><input type="file" accept="image/*" multiple onchange="cfotoUp(event)"><div id="cfp" class="thumbs"></div></div>
@@ -1758,7 +1761,6 @@ V.cat=()=>{
   <div id="cdescs"></div>
 </div>
 
-<div class="card-sub"><div class="pp-h"><b>Tamanhos com preço próprio</b><button type="button" class="btn s m" onclick="ctam.push({nome:'',preco:'',peso:'',horas:''});renderCtam()">+ tamanho</button></div><p class="mu">Use só em peças com mais de um tamanho. Gramas e horas são opcionais.</p><div id="ctam"></div></div>
 <div class="sum" id="cs"></div>
 <div class="row"><button class="btn" onclick="saveCat()">${editCat?"Salvar alterações":"Adicionar ao catálogo"}</button>${editCat?`<button class="btn s" onclick="go('cat')">Cancelar</button>`:""}</div></div>
 
@@ -1775,11 +1777,13 @@ V.cat=()=>{
 };
 
 function saveCat(){
+  if(ctam.length>1&&ctam.some(t=>!String(t.nome).trim()))return alert("Dê um nome a cada tamanho (ex: 8 cm).");
+  syncTam();
   const d=cdat();
   if(!g("cn"))return alert("Dê um nome ao item.");
   const old=editCat&&S.cat.find(x=>x.id===editCat);
   const fotosFinal=cfotos.length?cfotos.slice(0,3):(old&&Array.isArray(old.fotos)?old.fotos:(old&&old.foto?[old.foto]:[]));
-  put("cat",{...(old||{}),id:old?old.id:uid(),nome:g("cn"),desc:g("cd"),...d,preco:+g("cp")||0,tamanhos:ctam.filter(t=>t.nome.trim()&&+t.preco>0).map(t=>({nome:t.nome.trim(),preco:+t.preco,peso:+t.peso||0,horas:+t.horas||0})),fotos:fotosFinal,foto:fotosFinal[0]||""});
+  put("cat",{...(old||{}),id:old?old.id:uid(),nome:g("cn"),desc:g("cd"),...d,...dadosTam(),fotos:fotosFinal,foto:fotosFinal[0]||""});
   crows=[{fil:"",peso:""}];cdescs=[];ctam=[];editCat=null;cfotos=[];carred=false;carredModo="ceil1";cusaTaxas=false;
   publicarCatalogoSnapshot();
   V.cat();
@@ -1788,7 +1792,7 @@ function saveCat(){
 function editCatItem(i){
   const c=S.cat.find(x=>x.id===i);
   editCat=i;
-  ctam=(c.tamanhos||[]).map(t=>({...t}));
+  ctam=(c.tamanhos?.length?c.tamanhos:[{nome:"",preco:c.preco||"",horas:c.horas||"",itens:c.itens}]).map(t=>({nome:t.nome,preco:t.preco||"",horas:t.horas||"",pesos:c.itens.length?c.itens.map((r,k)=>t.itens?(t.itens.find(x=>x.fil===r.fil)?.peso||""):(k?"":t.peso||"")):[t.peso||""]}));
   crows=c.itens.length?c.itens.map(r=>({fil:r.fil,peso:r.peso})):[{fil:"",peso:""}];
   cdescs=normDescs(c.descontos).map(d=>({...d}));
   cusaTaxas=!!c.usaTaxas;carred=!!c.arred;carredModo=c.arredModo||"ceil1";
@@ -2640,7 +2644,7 @@ function usarCat(i,x){
     baseUnit
   };
   const t=c.tamanhos?.[+tk||0];
-  if(t){const p=PR[x];p.nome=`${c.nome} (${t.nome})`;p.tamPreco=t.preco;p.precoManual=precoComDesconto(t.preco,qtdAtual,descs).unit;p.manualModo="un";if(t.horas)p.horas=t.horas;if(t.peso)p.itens=[{fil:p.itens[0].fil,peso:t.peso}]}
+  if(t){const p=PR[x];p.nome=`${c.nome} (${t.nome})`;p.tamPreco=t.preco;p.precoManual=precoComDesconto(t.preco,qtdAtual,descs).unit;p.manualModo="un";if(t.horas)p.horas=t.horas;if(t.itens?.length)p.itens=t.itens.map(r=>({...r}));else if(t.peso)p.itens=[{fil:p.itens[0].fil,peso:t.peso}]}
   renderProds();pv();
 }
 function catParaOrc(i){ORC_UI.sub="form";go("orc");usarCat(i,0);scrollTo(0,0)}
@@ -2955,4 +2959,26 @@ async function init(){
 
 
 let ctam=[];
-function renderCtam(){$("ctam").innerHTML=ctam.map((t,i)=>`<div class="row">${[["nome","Tamanho (ex: 8cm)","text"],["preco","Preço R$","number"],["peso","Gramas","number"],["horas","Horas","number"]].map(([k,l,tp])=>`<input type="${tp}" step="0.01" placeholder="${l}" aria-label="${l}" style="flex:1;min-width:90px;width:auto" value="${esc(t[k]||"")}" oninput="ctam[${i}].${k}=this.value">`).join("")}<button type="button" class="btn d m" onclick="ctam.splice(${i},1);renderCtam()">✕</button></div>`).join("")}
+function renderCtam(){
+  if(!ctam.length)ctam=[{nome:"",preco:"",pesos:[],horas:""}];
+  const campo=(l,v,on,tp="number")=>`<div style="flex:1;min-width:100px"><label>${esc(l)}</label><input type="${tp}" step="0.01" min="0" value="${esc(v??"")}" oninput="${on};syncTam()"></div>`;
+  $("ctam").innerHTML=ctam.map((t,i)=>{t.pesos=t.pesos||[];return `<div class="row" style="align-items:flex-end">${campo("Tamanho",t.nome,`ctam[${i}].nome=this.value`,"text")}${campo("Preço (R$)",t.preco,`ctam[${i}].preco=this.value`)}${crows.map((r,k)=>campo(crows.length>1?"Gramas "+(F(r.fil)?.cor||k+1):"Gramas",t.pesos[k],`ctam[${i}].pesos[${k}]=this.value`)).join("")}${campo("Horas",t.horas,`ctam[${i}].horas=this.value`)}${ctam.length>1?`<button type="button" class="btn d m" onclick="ctam.splice(${i},1);renderCtam()">✕</button>`:""}</div><div class="mu" id="sug${i}"></div>`}).join("");
+  syncTam();
+}
+const itensTam=t=>crows.map((r,k)=>({fil:r.fil,peso:+t.pesos?.[k]||0})).filter(x=>x.fil&&x.peso>0);
+function calcTam(t){
+  return calcBloco({mat:itensTam(t).reduce((a,x)=>a+cpg(F(x.fil))*x.peso,0),maq:horaCusto()*(+t.horas||0),emb:+g("cemb")||0,extras:+g("ce")||0,qtd:1,mg:S.cfg.mg,usaTaxas:cusaTaxas,arred:carred,arredModo:carredModo});
+}
+// a primeira linha alimenta os campos usados pelo restante do sistema
+function syncTam(){
+  const t=ctam[0];if(!t||!$("ch"))return;
+  crows.forEach((r,k)=>r.peso=+t.pesos?.[k]||"");
+  $("ch").value=t.horas||"";$("cp").value=t.preco||"";
+  cv();
+}
+function dadosTam(){
+  const t0=ctam[0];
+  if(ctam.length===1&&!String(t0.nome).trim())return{preco:+t0.preco||0,tamanhos:[]};
+  const tamanhos=ctam.map(t=>({nome:String(t.nome).trim(),preco:+t.preco||calcTam(t).total,itens:itensTam(t),peso:itensTam(t).reduce((a,x)=>a+x.peso,0),horas:+t.horas||0}));
+  return{preco:Math.min(...tamanhos.map(t=>t.preco)),tamanhos};
+}
