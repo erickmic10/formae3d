@@ -192,7 +192,7 @@ function novoPedido(){
     const v={id:uid(),num:novoNum(),data:hoje(),cli,tel,empresa:"",orc:"",sp:"fila",item:ls.map(p=>`${p.qtd}x ${p.nome}`).join(" + "),total,frete,custo:ls.reduce((a,p)=>a+calcP(p).custo,0),pagos:sinal?[{id:uid(),valor:sinal,forma:"Pix",data:hoje()}]:[],pago:sinal>0&&sinal>=total+frete,impressoraId:imp.id,baixaItens:ls,baixaProg:true,consumido:{},horasTotais:horas,margemUsada:imp.margemProjeto,prazoManual:!!g("npD"),previsao:g("npD")||simularPrazo(horas,imp.horasDia,S.cfg.pularDom!==false,imp.margemProjeto,imp.id).dataEntrega};
     salvaProg(v,ls.map(p=>({nome:p.nome,qtd:p.qtd,feitas:0,unit:p.unit,cores:coresDoProduto(p,false)})));
     if(!S.cli.some(c=>c.nome.toLowerCase()===cli.toLowerCase()))put("cli",{id:uid(),nome:cli,tel,empresa:""});
-    put("ven",v);bg.remove();nav();V[tab]();toast("Pedido criado!");
+    put("ven",v);bg.remove();nav();V[tab]();toast("Pedido criado!");imprimirAuto(v.id);
   };
 }
 const ordemProd=(a,b)=>((b.sp==="imp")-(a.sp==="imp"))||((a.prio??1e9)-(b.prio??1e9))||(a.previsao||"9999").localeCompare(b.previsao||"9999");

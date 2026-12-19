@@ -326,7 +326,7 @@ function abrirExtrato58(pedidoId){
   </div>`;
   document.body.appendChild(bg);
   bg.querySelector("#clsExt").onclick=()=>bg.remove();
-  bg.querySelector("#btnPrintExt").onclick=()=>window.print();
+  bg.querySelector("#btnPrintExt").onclick=()=>imprimirTexto(texto);
   bg.querySelector("#btnCopyExt").onclick=()=>{
     try{navigator.clipboard.writeText(texto)}catch(e){
       const ta=document.createElement("textarea");
@@ -743,20 +743,6 @@ function head(){
   $("menuBtn").style.display=USER?"inline-flex":"none";
   $("logoutBtn").style.display=USER?"inline-block":"none";
   updateSyncBadge();
-}
-
-function nav(){
-  const navEl=$("nav");
-  if(!USER){navEl.style.display="none";return}
-  navEl.style.display="flex";
-  navEl.classList.toggle("collapsed",!isMobile()&&menuCollapsed);
-  const btn=k=>{
-    const n=k==="sol"?S.sol.filter(x=>(x.st||"fila")==="fila").length+PUBLIC_PEDIDOS.length:k==="ven"?S.ven.filter(aguarda).length:k==="man"?vencidas().length:0;
-    const ic={dash:"📊",sol:"📥",orc:"🧮",ven:"📦",prod:"🖨️",man:"🔧",fin:"💰",des:"🧾",fal:"⚠️",calc:"➗",fil:"🧵",cat:"🛍️",cli:"👥",cfg:"⚙️"}[k];
-    return `<button class="${k===tab?"on":""}" onclick="go('${k}')"><span>${ic} ${TABS.find(t=>t[0]===k)[1]}</span>${n?`<span class="nav-cnt">${n}</span>`:""}</button>`;
-  };
-  navEl.innerHTML=[["Início",["dash"]],["Vendas",["sol","orc","ven","cli","cat"]],["Oficina",["prod","man","fil","fal","calc"]],["Gestão",["fin","des","cfg"]]].map(([t,ks])=>`<div class="nav-g">${t}</div>`+ks.map(btn).join("")).join("");
-  $("dock").innerHTML=["dash","orc","ven","prod"].map(btn).join("")+`<button onclick="toggleMenu()">☰ Menu</button>`;
 }
 
 function go(t){
@@ -2831,6 +2817,7 @@ function aprova(i,opts={}){
   document.body.appendChild(avBg);
   avBg.querySelector("#btnFecharAv").onclick=()=>avBg.remove();
   avBg.querySelector("#btnGerarExt58").onclick=()=>{avBg.remove();abrirExtrato58(venId)};
+  imprimirAuto(venId);
   avBg.onclick=ev=>{if(ev.target===avBg)avBg.remove()};
 }
 
