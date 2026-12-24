@@ -653,6 +653,7 @@ async function publicarCatalogoSnapshot(){
     const fotosArr=Array.isArray(c.fotos)&&c.fotos.length?c.fotos:(c.foto?[c.foto]:[]);
     return {
       id:c.id,
+      codigo:c.codigo||"",
       nome:c.nome||"",
       desc:c.desc||"",
       categoria:c.categoria||"Geral",
@@ -1701,7 +1702,14 @@ function rmCatFoto(idx){
   renderCatFotosPrev();
 }
 
+function proxCodigo(){
+  const n=Math.max(0,...S.cat.map(x=>+String(x.codigo||"").replace(/\D/g,"")||0));
+  return "P"+String(n+1).padStart(3,"0");
+}
+// produtos antigos recebem código automático, na ordem em que foram cadastrados
+function garanteCodigos(){S.cat.filter(c=>!c.codigo).forEach(c=>{c.codigo=proxCodigo();put("cat",c)})}
 V.cat=()=>{
+  garanteCodigos();
   const c=editCat&&S.cat.find(x=>x.id===editCat)||{};
   const defaultUrl=location.origin+"/catalogo.html";
   const embInit=c.embalagem!==undefined?c.embalagem:(S.cfg.embalagemPadrao||0);
@@ -1709,6 +1717,7 @@ V.cat=()=>{
   const temTaxaCfg=tx.pctTotal>0||tx.fixa>0;
   $("v").innerHTML=`<div class="card"><h2>${editCat?"Editar item":"Novo item do catálogo"}</h2>
 <div class="grid">
+  <div><label>Código</label><input id="ccod" value="${esc(c.codigo||"")}" placeholder="Automático (ex: P001)"></div>
   <div><label>Nome</label><input id="cn" value="${esc(c.nome||"")}"></div>
   <div><label>Categoria</label><input id="ccat" value="${esc(c.categoria||"Geral")}" placeholder="Ex: Chaveiros, Miniaturas, Decoração"></div>
   <div><label>Prazo de produção</label><input id="cprazo" value="${esc(c.prazo||"")}" placeholder="Ex: 2 a 4 dias úteis"></div>
@@ -1757,7 +1766,7 @@ V.cat=()=>{
   const descs=normDescs(c.descontos);
   const embVal=+(c.embalagem??0)||0;
   const imgs=Array.isArray(c.fotos)&&c.fotos.length?c.fotos:(c.foto?[c.foto]:[]);
-  return `<div class="item" style="display:flex;gap:10px">${imgs[0]?`<img src="${esc(imgs[0])}" style="width:64px;height:64px;object-fit:cover;border-radius:8px" alt="">`:""}<div style="flex:1"><b>${esc(c.nome)}</b> <span class="tag">${esc(c.categoria||"Geral")}</span>${c.minQtd>1?` <span class="tag">Mín. ${c.minQtd}un</span>`:""}${c.prazo?` <span class="tag">${esc(c.prazo)}</span>`:""}<div class="mu">${esc(c.desc||"")}</div><div class="mu">${c.itens.map(i=>esc(fnome(F(i.fil)))+" "+i.peso+"g").join(" + ")||"sem consumo definido"}${c.horas?" · "+c.horas+"h":""}${embVal>0?" · emb. "+R(embVal):""}</div>${c.tamanhos?.length?`<div class="row">${c.tamanhos.map(t=>`<span class="tag">${esc(t.nome)} · ${R(t.preco)}</span>`).join("")}</div>`:""}<div>Custo ${R(cc(c))} · <b>Preço ${baseP>0?R(baseP):"sob consulta"}</b></div>${descs.length?`<div class="row" style="margin-top:6px">${descs.map(d=>`<span class="tag ok">${esc(fmtRegraDesc(d,baseP))}</span>`).join("")}</div>`:""}<div class="row"><button class="btn m" onclick="catParaOrc('${jsEsc(c.id)}')">Usar em orçamento</button><button class="btn s m" onclick="editCatItem('${jsEsc(c.id)}')">Editar</button><button class="btn d m" onclick="del('cat','${jsEsc(c.id)}')">Excluir</button></div></div></div>`;
+  return `<div class="item" style="display:flex;gap:10px">${imgs[0]?`<img src="${esc(imgs[0])}" style="width:64px;height:64px;object-fit:cover;border-radius:8px" alt="">`:""}<div style="flex:1">${c.codigo?`<span class="tag">${esc(c.codigo)}</span> `:""}<b>${esc(c.nome)}</b> <span class="tag">${esc(c.categoria||"Geral")}</span>${c.minQtd>1?` <span class="tag">Mín. ${c.minQtd}un</span>`:""}${c.prazo?` <span class="tag">${esc(c.prazo)}</span>`:""}<div class="mu">${esc(c.desc||"")}</div><div class="mu">${c.itens.map(i=>esc(fnome(F(i.fil)))+" "+i.peso+"g").join(" + ")||"sem consumo definido"}${c.horas?" · "+c.horas+"h":""}${embVal>0?" · emb. "+R(embVal):""}</div>${c.tamanhos?.length?`<div class="row">${c.tamanhos.map(t=>`<span class="tag">${esc(t.nome)} · ${R(t.preco)}</span>`).join("")}</div>`:""}<div>Custo ${R(cc(c))} · <b>Preço ${baseP>0?R(baseP):"sob consulta"}</b></div>${descs.length?`<div class="row" style="margin-top:6px">${descs.map(d=>`<span class="tag ok">${esc(fmtRegraDesc(d,baseP))}</span>`).join("")}</div>`:""}<div class="row"><button class="btn m" onclick="catParaOrc('${jsEsc(c.id)}')">Usar em orçamento</button><button class="btn s m" onclick="editCatItem('${jsEsc(c.id)}')">Editar</button><button class="btn d m" onclick="del('cat','${jsEsc(c.id)}')">Excluir</button></div></div></div>`;
 }).join("")||'<span class="mu">Cadastre os produtos que você vende.</span>'}</div>`;
   renderCrows();renderCdescs();renderCatFotosPrev();renderCtam();cv();
 };
@@ -1768,8 +1777,10 @@ function saveCat(){
   const d=cdat();
   if(!g("cn"))return alert("Dê um nome ao item.");
   const old=editCat&&S.cat.find(x=>x.id===editCat);
+  const cod=g("ccod").trim().toUpperCase()||old?.codigo||proxCodigo();
+  if(S.cat.some(x=>x.id!==old?.id&&(x.codigo||"").toUpperCase()===cod))return alert("O código "+cod+" já é de outro produto.");
   const fotosFinal=cfotos.length?cfotos.slice(0,3):(old&&Array.isArray(old.fotos)?old.fotos:(old&&old.foto?[old.foto]:[]));
-  put("cat",{...(old||{}),id:old?old.id:uid(),nome:g("cn"),desc:g("cd"),...d,...dadosTam(),fotos:fotosFinal,foto:fotosFinal[0]||""});
+  put("cat",{...(old||{}),id:old?old.id:uid(),codigo:cod,nome:g("cn"),desc:g("cd"),...d,...dadosTam(),fotos:fotosFinal,foto:fotosFinal[0]||""});
   crows=[{fil:"",peso:""}];cdescs=[];ctam=[];editCat=null;cfotos=[];carred=false;carredModo="ceil1";cusaTaxas=false;
   publicarCatalogoSnapshot();
   V.cat();
@@ -2179,7 +2190,7 @@ function renderProds(){
 
       <div class="prod-destaque-box">
         <div class="grid">
-          <div style="flex:2">${S.cat.length?`<label>Do catálogo (opcional)</label><select onchange="usarCat(this.value,${i})"><option value="">— escolher —</option>${S.cat.map(c=>c.tamanhos?.length?c.tamanhos.map((t,k)=>`<option value="${c.id}|${k}">${esc(c.nome)} · ${esc(t.nome)} (${R(t.preco)})</option>`).join(""):`<option value="${c.id}">${esc(c.nome)}</option>`).join("")}</select>`:`<div></div>`}</div>
+          <div style="flex:2">${S.cat.length?`<label>Do catálogo (opcional)</label><select onchange="usarCat(this.value,${i})"><option value="">— escolher —</option>${S.cat.map(c=>c.tamanhos?.length?c.tamanhos.map((t,k)=>`<option value="${c.id}|${k}">${c.codigo?esc(c.codigo)+" · ":""}${esc(c.nome)} · ${esc(t.nome)} (${R(t.preco)})</option>`).join(""):`<option value="${c.id}">${c.codigo?esc(c.codigo)+" · ":""}${esc(c.nome)}</option>`).join("")}</select>`:`<div></div>`}</div>
           <div><label style="color:var(--ac)"><b>${gMode?"Qtd base da plate":"Quantidade p/ cliente"}</b></label><input type="number" min="1" value="${p.qtd}" oninput="PR[${i}].qtd=this.value;aplicarDescontoCatNaQtd(${i});pv()"></div>
         </div>
         ${descs.length?`<div class="row" style="margin-top:6px"><span class="mu">Tabela atacado:</span>${descs.map(d=>`<span class="tag ok">${esc(fmtRegraDesc(d,p.baseUnit||0))}</span>`).join("")}</div>`:""}
