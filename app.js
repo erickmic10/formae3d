@@ -648,7 +648,7 @@ async function retryPendingSync(){
 
 async function publicarCatalogoSnapshot(){
   if(!sb||!USER)return;
-  const itensPub=S.cat.map(c=>{
+  const itensPub=catOrdenado().map(c=>{
     const baseP=pc(c);
     const fotosArr=Array.isArray(c.fotos)&&c.fotos.length?c.fotos:(c.foto?[c.foto]:[]);
     return {
@@ -1702,6 +1702,8 @@ function rmCatFoto(idx){
   renderCatFotosPrev();
 }
 
+// mais novo ou mais recentemente alterado primeiro; itens antigos mantêm a ordem
+const catOrdenado=()=>[...S.cat].sort((a,b)=>(b.atualizadoEm||0)-(a.atualizadoEm||0));
 function proxCodigo(){
   const n=Math.max(0,...S.cat.map(x=>+String(x.codigo||"").replace(/\D/g,"")||0));
   return "P"+String(n+1).padStart(3,"0");
@@ -1761,7 +1763,7 @@ V.cat=()=>{
 
 <div class="card"><h2>Link público do catálogo</h2><label>URL do catálogo</label><input value="${esc(S.cfg.catUrl||defaultUrl)}" onchange="S.cfg.catUrl=this.value.trim();putCfg();V.cat()"><p class="mu">O <code>catalogo.html</code> lê apenas o snapshot público seguro (<code>cat_pub</code>) e envia pedidos para <code>ped_pub</code>.</p><div class="row"><button class="btn w m" onclick="shareCat()">Compartilhar link no WhatsApp</button><button class="btn s m" onclick="publicarCatalogoSnapshot().then(()=>toast('Catálogo público atualizado!'))">Publicar catálogo agora</button></div></div>
 
-<div class="card"><h2>Catálogo (${S.cat.length})</h2>${S.cat.map(c=>{
+<div class="card"><h2>Catálogo (${S.cat.length})</h2>${catOrdenado().map(c=>{
   const baseP=pc(c);
   const descs=normDescs(c.descontos);
   const embVal=+(c.embalagem??0)||0;
@@ -1780,7 +1782,7 @@ function saveCat(){
   const cod=g("ccod").trim().toUpperCase()||old?.codigo||proxCodigo();
   if(S.cat.some(x=>x.id!==old?.id&&(x.codigo||"").toUpperCase()===cod))return alert("O código "+cod+" já é de outro produto.");
   const fotosFinal=cfotos.length?cfotos.slice(0,3):(old&&Array.isArray(old.fotos)?old.fotos:(old&&old.foto?[old.foto]:[]));
-  put("cat",{...(old||{}),id:old?old.id:uid(),codigo:cod,nome:g("cn"),desc:g("cd"),...d,...dadosTam(),fotos:fotosFinal,foto:fotosFinal[0]||""});
+  put("cat",{...(old||{}),id:old?old.id:uid(),codigo:cod,criadoEm:old?.criadoEm||Date.now(),atualizadoEm:Date.now(),nome:g("cn"),desc:g("cd"),...d,...dadosTam(),fotos:fotosFinal,foto:fotosFinal[0]||""});
   crows=[{fil:"",peso:""}];cdescs=[];ctam=[];editCat=null;cfotos=[];carred=false;carredModo="ceil1";cusaTaxas=false;
   publicarCatalogoSnapshot();
   V.cat();
@@ -2190,7 +2192,7 @@ function renderProds(){
 
       <div class="prod-destaque-box">
         <div class="grid">
-          <div style="flex:2">${S.cat.length?`<label>Do catálogo (opcional)</label><select onchange="usarCat(this.value,${i})"><option value="">— escolher —</option>${S.cat.map(c=>c.tamanhos?.length?c.tamanhos.map((t,k)=>`<option value="${c.id}|${k}">${c.codigo?esc(c.codigo)+" · ":""}${esc(c.nome)} · ${esc(t.nome)} (${R(t.preco)})</option>`).join(""):`<option value="${c.id}">${c.codigo?esc(c.codigo)+" · ":""}${esc(c.nome)}</option>`).join("")}</select>`:`<div></div>`}</div>
+          <div style="flex:2">${S.cat.length?`<label>Do catálogo (opcional)</label><select onchange="usarCat(this.value,${i})"><option value="">— escolher —</option>${catOrdenado().map(c=>c.tamanhos?.length?c.tamanhos.map((t,k)=>`<option value="${c.id}|${k}">${c.codigo?esc(c.codigo)+" · ":""}${esc(c.nome)} · ${esc(t.nome)} (${R(t.preco)})</option>`).join(""):`<option value="${c.id}">${c.codigo?esc(c.codigo)+" · ":""}${esc(c.nome)}</option>`).join("")}</select>`:`<div></div>`}</div>
           <div><label style="color:var(--ac)"><b>${gMode?"Qtd base da plate":"Quantidade p/ cliente"}</b></label><input type="number" min="1" value="${p.qtd}" oninput="PR[${i}].qtd=this.value;aplicarDescontoCatNaQtd(${i});pv()"></div>
         </div>
         ${descs.length?`<div class="row" style="margin-top:6px"><span class="mu">Tabela atacado:</span>${descs.map(d=>`<span class="tag ok">${esc(fmtRegraDesc(d,p.baseUnit||0))}</span>`).join("")}</div>`:""}
