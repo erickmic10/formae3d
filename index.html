@@ -1,8 +1,11 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("f3d_tema")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#172033">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Formaê 3D · Estúdio &amp; Gestão</title>
-<link rel="stylesheet" href="estilo.css?v=6"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet"></head><body>
+<link rel="stylesheet" href="estilo.css?v=7"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet"></head><body>
 <div class="topbar">
   <header>
     <div class="hdr-left">
@@ -12,6 +15,7 @@
     <div class="hdr-right">
       <span class="mu" id="bd"></span>
       <button class="btn s m" id="syncRetryBtn" style="display:none" onclick="retryPendingSync()">↻ Sincronizar</button>
+      <button class="btn s m" id="themeBtn" onclick="alternaTema()" aria-label="Alternar tema claro e escuro">🌓</button>
       <button class="btn s m" id="logoutBtn" style="display:none" onclick="sair()">Sair</button>
     </div>
   </header>
@@ -26,9 +30,10 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
-<script src="app.js?v=5"></script>
-<script src="pedidos.js?v=5"></script>
-<script src="oficina.js?v=5"></script>
-<script src="impressora.js?v=5"></script>
-<script src="menu.js?v=5"></script>
-<script>const m0=location.hash.match(/^#pedido=(.+)/);if(m0){PED_UI.sel=m0[1];tab="pedido"}init();</script></body></html>
+<script src="app.js?v=7"></script>
+<script src="pedidos.js?v=7"></script>
+<script src="oficina.js?v=7"></script>
+<script src="impressora.js?v=7"></script>
+<script src="gestao.js?v=7"></script>
+<script src="menu.js?v=7"></script>
+<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});const m0=location.hash.match(/^#pedido=(.+)/);if(m0){PED_UI.sel=m0[1];tab="pedido"}else tab="hoje";init();</script></body></html>
